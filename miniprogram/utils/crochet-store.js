@@ -259,6 +259,21 @@ function setColors(colors) {
   scheduleSave();
 }
 
+/** 设置某个部件的缝合摆位（同一部件只保留一条） */
+function setAttach(attach) {
+  const doc = ensure();
+  const rest = (doc.attaches || []).filter((x) => x.partId !== attach.partId);
+  state.doc = Object.assign({}, doc, { attaches: rest.concat([attach]) });
+  scheduleSave();
+}
+
+function removeAttach(partId) {
+  const doc = ensure();
+  const rest = (doc.attaches || []).filter((x) => x.partId !== partId);
+  state.doc = Object.assign({}, doc, { attaches: rest.length ? rest : undefined });
+  scheduleSave();
+}
+
 function selectRound(n) {
   state.round = n;
   state.selected = null;
@@ -358,6 +373,7 @@ function loadProjectJson(json) {
   const res = E.deserializeCrochetDoc(json);
   if (res.error || !res.doc) return res.error || '无法读取工程文件';
   setDoc(res.doc);
+  state.pendingOpenEdit = true;
   return null;
 }
 
@@ -383,6 +399,8 @@ module.exports = {
   setNotes,
   setMaterial,
   setColors,
+  setAttach,
+  removeAttach,
   selectRound,
   selectStitch,
   enterPractice,

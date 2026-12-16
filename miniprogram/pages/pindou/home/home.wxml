@@ -29,6 +29,7 @@
       <button class="btn btn-ghost grow" bindtap="onOpenBlank">空白画布</button>
       <button class="btn btn-ghost grow ml16" bindtap="onPasteProject">粘贴工程 JSON</button>
     </view>
+    <button class="btn btn-ghost btn-block" bindtap="onImportProjectFile">打开工程文件（微信聊天文件）</button>
     <button wx:if="{{hasSaved}}" class="btn btn-warm btn-block" bindtap="onContinue">
       继续上次的「{{savedName || '未命名作品'}}」{{savedMeta ? ' · ' + savedMeta : ''}}
     </button>

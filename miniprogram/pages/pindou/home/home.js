@@ -187,6 +187,39 @@ Page({
     }, 60);
   },
 
+  onImportProjectFile() {
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      extension: ['json'],
+      success: (res) => {
+        const f = res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        wx.getFileSystemManager().readFile({
+          filePath: f.path,
+          encoding: 'utf8',
+          success: (r) => {
+            let json = null;
+            try {
+              json = JSON.parse(r.data);
+            } catch (e) {
+              this.toast('文件不是有效的 JSON');
+              return;
+            }
+            const err = store.loadProjectJson(json);
+            if (err) {
+              this.toast(err);
+              return;
+            }
+            wx.navigateTo({ url: '/pages/pindou/workspace/workspace' });
+          },
+          fail: () => this.toast('读取文件失败'),
+        });
+      },
+      fail: () => {},
+    });
+  },
+
   onPasteProject() {
     wx.getClipboardData({
       success: (res) => {

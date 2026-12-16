@@ -31,10 +31,7 @@ Page({
       nav.goGate();
       return;
     }
-    if (apps.length === 1) {
-      nav.routeBySession(sess);
-      return;
-    }
+
     this.setData({
       name: sess.name || '',
       isAdmin: sess.role === 'admin',

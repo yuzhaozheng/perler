@@ -295,7 +295,7 @@ function drawBead(ctx, x, y, size, hex, withHole) {
   }
 }
 
-/** 计算导出画布尺寸（不改动 canvas）：返回 { W, H, scale } */
+/** 计算导出画布尺寸（与 Web 端一致：最长边 4200 px、总像素约 2200 万以内）：返回 { W, H, scale, stats } */
 function planSheet(doc, palette, opts) {
   const stats = E.computeStats(doc, palette);
   const { cols, rows } = doc;
@@ -315,7 +315,7 @@ function planSheet(doc, palette, opts) {
   const legendH = opts.includeLegend ? 46 + legendRows * (legendItemH + legendGap) + 10 : 0;
   let W = Math.max(cols * cell + coordPad * 2 + pad * 2, 760);
   let H = pad + headerH + rows * cell + coordPad * 2 + legendH + footerH + pad;
-  const scale = Math.min(1, 3000 / Math.max(W, H), Math.sqrt(14e6 / (W * H)));
+  const scale = Math.min(1, 4200 / Math.max(W, H), Math.sqrt(22e6 / (W * H)));
   W = Math.round(W * scale);
   H = Math.round(H * scale);
   return { W, H, scale, stats };

@@ -44,14 +44,20 @@
       <textarea
         class="textarea cr-textarea"
         value="{{text}}"
+        cursor="{{textCursor}}"
+        focus="{{textFocus}}"
         bindinput="onTextInput"
         maxlength="-1"
         placeholder="{{textPlaceholder}}"
         placeholder-class="cr-placeholder"
       ></textarea>
       <view class="row-between mt16">
-        <text class="small muted">从第 1 圈起往返片钩（每行翻面）</text>
+        <text class="small muted">往返片钩（平面作品：杯垫、贴花）</text>
         <switch checked="{{flatMode}}" bindchange="onFlatSwitch" color="#E0632F" />
+      </view>
+      <view wx:if="{{flatMode}}" class="row mt16">
+        <text class="small muted">从第几圈起片钩</text>
+        <input class="input cr-flatfrom-input ml16" type="number" value="{{flatFrom}}" data-key="flatFrom" bindinput="onFlatFromInput" bindblur="onApplyFlatFrom" />
       </view>
       <view class="hint mt16 tiny">
         支持 R1: 6X (6)、R3: (X, V)*6 (18)、X[粉] 切色、# 翻面 片钩等写法；括号里写总针数会自动核对。
@@ -64,8 +70,8 @@
         <text class="tag {{diagClass}}">{{diagBadge}}</text>
       </view>
       <view wx:if="{{!diagnostics.length}}" class="cr-ok">✓ 图解无误，可以切到「立体预览」看线圈，或直接去「逐针跟练」</view>
-      <view wx:for="{{diagnostics}}" class="cr-diag cr-diag-{{item.severity}}">
-        <text class="cr-diag-line">第 {{item.line}} 行</text>
+      <view wx:for="{{diagnostics}}" wx:key="id" class="cr-diag cr-diag-{{item.severity}}" data-line="{{item.line}}" bindtap="onJumpToLine">
+        <text class="cr-diag-line">第 {{item.line}} 行 · 点击定位</text>
         <text class="cr-diag-msg">{{item.message}}</text>
       </view>
     </view>
@@ -91,6 +97,73 @@
         <text class="faint">›</text>
       </view>
     </view>
+    <view class="card mt24">
+      <text class="card-title">颜色表（{{colors.length}} 色，第一行是默认线色）</text>
+      <view wx:for="{{colors}}" wx:key="index" class="cr-color-row">
+        <view class="swatch" style="background:{{item.hex}}"></view>
+        <input class="input cr-color-hex ml16" value="{{item.hex}}" data-idx="{{index}}" data-field="hex" bindinput="onColorInput" maxlength="7" />
+        <input class="input cr-color-name ml8" value="{{item.name}}" data-idx="{{index}}" data-field="name" bindinput="onColorInput" maxlength="12" placeholder="颜色名" />
+        <text class="cr-color-del" data-idx="{{index}}" bindtap="onDeleteColor">✕</text>
+      </view>
+      <button class="btn btn-ghost btn-sm mt16" bindtap="onAddColor">＋ 添加颜色</button>
+      <text class="tiny faint mt8">在文本里写 X[颜色名] 即可切色；颜色名与色值会随作品存档和工程 JSON 一起保存。</text>
+    </view>
+
+    <view class="card mt24">
+      <text class="card-title">材料与收尾备注</text>
+      <view class="row">
+        <text class="field-label">钩针</text>
+        <input class="input grow" value="{{hook}}" placeholder="2.5mm" maxlength="20" bindinput="onHookInput" />
+      </view>
+      <view class="row mt16">
+        <text class="field-label">线材</text>
+        <input class="input grow" value="{{yarnSpec}}" placeholder="4 股牛奶棉" maxlength="30" bindinput="onYarnInput" />
+      </view>
+      <textarea class="textarea cr-notes mt16" value="{{notes}}" placeholder="例如：钩完塞棉，用缝合针把脑袋缝在身体顶部" maxlength="300" bindinput="onNotesInput"></textarea>
+    </view>
+
+    <view class="card mt24">
+      <view class="row-between mb16">
+        <text class="card-title cr-mb0">部件缝合摆位</text>
+        <text wx:if="{{attachText}}" class="tag blue">{{attachText}}</text>
+      </view>
+      <view wx:if="{{parts.length <= 1}}" class="tiny muted">只有一个部件时不用摆位。添加胳膊、腿、帽子等更多部件后，在这里把它们「缝」到主体上，立体预览会自动摆好位置。</view>
+      <block wx:else>
+        <view wx:if="{{!attaches.length}}" class="row">
+          <view class="chip {{attachDraft.toPartId ? 'active' : ''}}" data-key="toPartId" data-value="{{attachDraft.toPartId}}" bindtap="onAttachPickParent">缝到「{{attachDraftParentName}}」</view>
+        </view>
+        <view wx:else class="row">
+          <text class="small muted">「{{partName}}」缝合到 →</text>
+        </view>
+        <view wx:if="{{attaches.length || attachDraft.toPartId}}">
+          <view class="row mt16">
+            <text class="field-label">缝到部件</text>
+            <picker class="grow" mode="selector" range="{{parentOptions}}" range-key="name" value="{{attachParentIndex}}" bindchange="onAttachParent">
+              <view class="input cr-picker"><text>{{attachParentName}}</text><text class="faint">▾</text></view>
+            </picker>
+          </view>
+          <view class="row mt16">
+            <text class="field-label">第几圈</text>
+            <input class="input cr-num-input ml8" type="number" value="{{attachDraft.toRound}}" data-key="toRound" bindinput="onAttachRoundInput" />
+            <text class="field-label ml16">方位</text>
+            <picker class="grow" mode="selector" range="{{attachPlaces}}" range-key="label" value="{{attachPlaceIndex}}" bindchange="onAttachPlace">
+              <view class="input cr-picker"><text>{{attachPlaceLabel}}</text><text class="faint">▾</text></view>
+            </picker>
+          </view>
+          <view class="row mt16">
+            <text class="field-label">微调 X/Y/Z</text>
+            <input class="input cr-num-input ml8" type="digit" value="{{attachDraft.dx}}" data-key="dx" bindinput="onAttachOffsetInput" placeholder="0" />
+            <input class="input cr-num-input ml8" type="digit" value="{{attachDraft.dy}}" data-key="dy" bindinput="onAttachOffsetInput" placeholder="0" />
+            <input class="input cr-num-input ml8" type="digit" value="{{attachDraft.dz}}" data-key="dz" bindinput="onAttachOffsetInput" placeholder="0" />
+          </view>
+          <view class="row mt16">
+            <button class="btn btn-primary btn-sm grow mr8" bindtap="onSaveAttach">{{attaches.length ? '更新摆位' : '＋ 缝上去'}}</button>
+            <button wx:if="{{attaches.length}}" class="btn btn-ghost btn-sm grow ml8" bindtap="onRemoveAttach">拆下来</button>
+          </view>
+        </view>
+      </block>
+    </view>
+
     <view class="cr-body-space"></view>
   </scroll-view>
 
@@ -110,7 +183,11 @@
         <text class="strong">{{docTitle}}</text>
         <text class="tiny muted"> {{previewMeta}}</text>
       </view>
-      <view class="cr-canvas-hint">拖动旋转 · 下方切换视角</view>
+      <view class="cr-canvas-zoom">
+        <view class="cr-zoom-btn" bindtap="onZoomIn">＋</view>
+        <view class="cr-zoom-btn" bindtap="onZoomOut">－</view>
+      </view>
+      <view class="cr-canvas-hint">拖动旋转 · 双击 / 点线圈选针 · 下方切换视角</view>
     </view>
     <scroll-view scroll-x class="cr-presets">
       <view class="cr-presets-inner">
@@ -148,11 +225,15 @@
         </scroll-view>
         <text class="cr-section-label">逐针查看（点一针，看立体里的入针位置与做法）</text>
         <view wx:if="{{!stitches.length}}" class="empty">这一圈还没有针目</view>
-        <view class="cr-stitch-grid">
+        <view wx:if="{{roundAttaches.length}}" class="cr-round-attaches mb16">
+      <text class="cr-round-attaches-label">✂ 缝合点</text>
+      <view wx:for="{{roundAttaches}}" wx:key="partId" class="chip cr-chip-join mr8" data-idx="{{item.partIndex}}" bindtap="onPickStitchPart">{{item.text}}</view>
+    </view>
+    <view class="cr-stitch-grid">
           <view
             wx:for="{{stitches}}"
             wx:key="i"
-            class="cr-stitch {{selected === item.i ? 'active' : ''}}"
+            class="cr-stitch {{selected === item.i ? 'active' : ''}} {{item.source ? 'is-source' : ''}}"
             style="{{item.style}}"
             data-i="{{item.i}}"
             bindtap="onPickStitch"
@@ -190,7 +271,7 @@
       </view>
 
       <view class="row mt16 mb16">
-        <button class="btn btn-primary grow" bindtap="onPracticeThisRound">从这一圈开始跟练</button>
+        <button class="btn btn-primary grow" bindtap="onPracticeSelected">{{selected !== null ? '从这一针开始跟练' : '从本圈开始跟练'}}</button>
       </view>
       <view class="cr-body-space"></view>
     </scroll-view>
@@ -406,6 +487,30 @@
     </view>
   </view>
 
+  <!-- ============ 导出逐针图 ============ -->
+  <view wx:if="{{exportOpen}}" class="sheet-mask" catchtap="onCloseExport">
+    <view class="sheet cr-card-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="modal-title">导出逐针图</text>
+        <view class="close-x" catchtap="onCloseExport">✕</view>
+      </view>
+      <scroll-view scroll-y class="cr-card-scroll">
+        <view class="cr-export-wrap">
+          <canvas type="2d" id="exportCanvas" class="cr-export-canvas" style="width:{{exportCssW}}px;height:{{exportCssH}}px;"></canvas>
+          <view wx:if="{{exportLoading}}" class="cr-export-mask">正在排版逐针图…</view>
+        </view>
+        <text class="tiny faint mt8">每圈一行圆形针目，颜色为线色、字母为针法符号；包含标题、圈号、针数与针法图例。</text>
+      </scroll-view>
+      <view class="cr-export-foot">
+        <button class="btn btn-ghost btn-sm" bindtap="onCopyMaterial">复制材料清单</button>
+        <button class="btn btn-primary grow ml16" bindtap="onSaveExportPng" disabled="{{exportLoading || savingPng}}">
+          {{savingPng ? '正在保存…' : '保存到相册'}}
+        </button>
+      </view>
+    </view>
+  </view>
+
   <!-- ============ 更多 ============ -->
   <view wx:if="{{moreOpen}}" class="sheet-mask" catchtap="onCloseMore">
     <view class="sheet" catchtap="noop">
@@ -416,13 +521,19 @@
       </view>
       <scroll-view scroll-y class="cr-card-scroll">
         <view class="ms-section">
-          <button class="btn btn-soft btn-block" bindtap="onGoImageImport">上传图片转片钩图解</button>
+          <button class="btn btn-soft btn-block mb16" bindtap="onGoImageImport">上传图片转片钩图解</button>
+          <button class="btn btn-primary btn-block" bindtap="onExportPng">导出逐针图 PNG</button>
+        </view>
+        <view class="ms-section">
+          <text class="ms-label">导入工程</text>
+          <button class="btn btn-ghost btn-block" bindtap="onImportProject">选择工程 JSON 文件导入</button>
         </view>
         <view class="ms-section">
           <text class="ms-label">复制到剪贴板</text>
           <button class="btn btn-ghost btn-block mb16" bindtap="onCopyPattern">复制图解文本</button>
           <button class="btn btn-ghost btn-block mb16" bindtap="onCopyMaterial">复制材料清单</button>
-          <button class="btn btn-ghost btn-block" bindtap="onCopyProject">复制工程 JSON</button>
+          <button class="btn btn-ghost btn-block mb16" bindtap="onCopyProject">复制工程 JSON</button>
+          <button class="btn btn-ghost btn-block" bindtap="onShareProject">发送工程 JSON 文件给好友</button>
         </view>
         <view class="ms-section">
           <button class="btn btn-ghost btn-block" bindtap="onBackHome">保存并回到钩织首页</button>

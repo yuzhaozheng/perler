@@ -103,6 +103,9 @@ const pindouStore = requireTmp('./utils/pindou-store.js');
 const pindouRender = requireTmp('./utils/pindou-render.js');
 const crochetStore = requireTmp('./utils/crochet-store.js');
 const crochetRender = requireTmp('./utils/crochet-render.js');
+const crochetSheet = requireTmp('./utils/crochet-sheet.js');
+const sheetPlan = crochetSheet.planSheet;
+let expectColors = null;
 const imageUtils = requireTmp('./utils/image-utils.js');
 
 function makeCtx() {
@@ -328,7 +331,7 @@ await test('拼豆渲染：离屏图案、导出排版、导出渲染不抛错�
 
   const opts = Object.assign({}, Engine.pindou.DEFAULT_SHEET_OPTIONS, { title: doc.name });
   const plan = pindouRender.planSheet(doc, palette, opts);
-  assert.ok(plan.W > 0 && plan.H > 0 && plan.W <= 3000 && plan.H <= 3000);
+  assert.ok(plan.W > 0 && plan.H > 0 && plan.W <= 4200 && plan.H <= 4200);
   const canvas = { width: 0, height: 0, getContext: () => makeCtx() };
   const out = pindouRender.renderSheet(canvas, doc, palette, opts);
   assert.equal(canvas.width, out.width);
@@ -338,7 +341,7 @@ await test('拼豆渲染：离屏图案、导出排版、导出渲染不抛错�
   const bigDoc = pindouStore.getDoc();
   for (let i = 0; i < 400; i++) bigDoc.cells[i * 7] = i % 20;
   const bigPlan = pindouRender.planSheet(bigDoc, palette, opts);
-  assert.ok(bigPlan.W <= 3000 && bigPlan.H <= 3000);
+  assert.ok(bigPlan.W <= 4200 && bigPlan.H <= 4200);
 });
 
 // ---------- 钩织状态层 ----------
@@ -1436,7 +1439,7 @@ await test('会话：24 小时权限、到期弹窗、默认打开拼豆并隐�
   const both = await session.verifyKey('both-key');
   assert.equal(both.ok, true);
   assert.deepEqual(session.sessionWorkbenches(both.session), ['pindou', 'crochet']);
-  assert.deepEqual(session.mpWorkbenches(both.session), ['pindou']);
+  assert.deepEqual(session.mpWorkbenches(both.session), ['pindou', 'crochet']);
   assert.equal(typeof both.session.expiresAt, 'number');
   assert.ok(both.session.expiresAt > Date.now() + MP_DAY - 10000 && both.session.expiresAt <= Date.now() + MP_DAY + 10000);
   wxCalls.navigate.length = 0;
@@ -1447,19 +1450,18 @@ await test('会话：24 小时权限、到期弹窗、默认打开拼豆并隐�
   const admin = await session.verifyKey('admin-key');
   assert.equal(admin.ok, true);
   assert.equal(admin.session.expiresAt, null);
-  assert.deepEqual(session.mpWorkbenches(admin.session), ['pindou']);
+  assert.deepEqual(session.mpWorkbenches(admin.session), ['pindou', 'crochet']);
   wxCalls.navigate.length = 0;
   nav.routeBySession(admin.session);
   assert.deepEqual(wxCalls.navigate[wxCalls.navigate.length - 1], ['reLaunch', '/pages/pindou/home/home']);
 
-  // 只有钩织权限的秘钥：小程序端没有可用工作台，登录页给出明确提示
+  // 只有钩织权限的秘钥：小程序端可以进入钩织首页
   session.clearSession();
-  const gate1 = loadPage('./pages/gate/gate.js');
-  gate1.onLoad();
-  await gate1.doVerify('crochet-key');
-  assert.equal(gate1.data.checking, false);
-  assert.ok(gate1.data.error.includes('未开通小程序可用权限'));
-  assert.equal(session.getSession(), null);
+  const crochetOnly = await session.verifyKey('crochet-key');
+  assert.deepEqual(session.mpWorkbenches(crochetOnly.session), ['crochet']);
+  wxCalls.navigate.length = 0;
+  nav.routeBySession(crochetOnly.session);
+  assert.deepEqual(wxCalls.navigate[wxCalls.navigate.length - 1], ['reLaunch', '/pages/crochet/home/home']);
 
   // 本地会话到期：guard 清掉会话并弹窗提示，确认后回秘钥输入页
   wx.setStorageSync(session.AUTH_STORAGE_KEY, {
@@ -1512,6 +1514,233 @@ await test('会话：24 小时权限、到期弹窗、默认打开拼豆并隐�
   mpFirst.clear();
   const restored = await session.verifyKey('admin-key');
   assert.equal(restored.ok, true);
+});
+
+
+await test('钩织：颜色表 / 材料备注 / 缝合摆位 / 片钩起始圈 / 工程导入导出', () => {
+  crochetStore.openSample('ball');
+  const doc = crochetStore.ensure();
+  const pid = doc.parts[0].id;
+
+  // 颜色表增删改
+  crochetStore.setColors([{ name: '奶黄', hex: '#F2C75C' }, { name: '薄荷', hex: '#8FCBB0' }]);
+  expectColors = crochetStore.ensure().colors;
+  assert.equal(expectColors.length, 2);
+  assert.equal(expectColors[1].name, '薄荷');
+  crochetStore.setPartText(0, 'R1: 6X[薄荷] (6)' + '\n' + 'R2: 6V (12)');
+  const a = crochetStore.getPartAnalysis(crochetStore.ensure(), 0);
+  assert.equal(a.parsed.diagnostics.length, 0);
+  assert.equal(a.parsed.rounds[0].stitches[0].color, '#8FCBB0');
+
+  // 材料与备注
+  crochetStore.setMaterial({ hook: '2.5mm', yarnSpec: '5 股' });
+  crochetStore.setNotes('钩完塞棉');
+  assert.equal(crochetStore.ensure().hook, '2.5mm');
+  assert.equal(crochetStore.ensure().notes, '钩完塞棉');
+
+  // 多部件 + 缝合摆位，并影响 3D 摆位
+  crochetStore.addPart();
+  const part2 = crochetStore.ensure().parts[1];
+  crochetStore.setAttach({ partId: part2.id, toPartId: pid, toRound: 3, place: 'top', dx: 0.5 });
+  const attaches = crochetStore.ensure().attaches;
+  assert.equal(attaches.length, 1);
+  assert.equal(attaches[0].partId, part2.id);
+  // 更新同部件的摆位只保留一条
+  crochetStore.setAttach({ partId: part2.id, toPartId: pid, toRound: 5, place: 'front' });
+  assert.equal(crochetStore.ensure().attaches.length, 1);
+  assert.equal(crochetStore.ensure().attaches[0].toRound, 5);
+  const scene = crochetRender.buildScene(crochetStore.ensure(), 0);
+  assert.equal(scene.attaches.length, 1);
+  crochetStore.removeAttach(part2.id);
+  assert.equal(crochetStore.ensure().attaches, undefined);
+
+  // 片钩起始圈
+  crochetStore.removePart(1);
+  crochetStore.setPartFlatFrom(0, 2);
+  const flatParsed = crochetStore.getPartAnalysis(crochetStore.ensure(), 0).parsed;
+  assert.equal(flatParsed.rounds[0].flat, false);
+  assert.equal(flatParsed.rounds[1].flat, true);
+
+  // 工程 JSON 往返，导入后应回到编辑页
+  crochetStore.state.pendingOpenEdit = false;
+  const json = JSON.parse(crochetStore.saveProjectJSON());
+  json.doc = json; // 序列化格式本身即工程文件
+  const err = crochetStore.loadProjectJson(json);
+  assert.equal(err, null);
+  assert.equal(crochetStore.state.pendingOpenEdit, true);
+  assert.equal(crochetStore.ensure().hook, '2.5mm');
+  assert.equal(crochetStore.ensure().parts[0].flatFrom, 2);
+});
+
+await test('钩织渲染：来源针标记与屏幕点击选针', () => {
+  crochetStore.openSample('ball');
+  crochetStore.selectStitch(3, 2);
+  const doc = crochetStore.ensure();
+  const scene = crochetRender.buildScene(doc, 0);
+  const ctx = makeCtx();
+  crochetRender.drawScene(ctx, {
+    width: 340,
+    height: 260,
+    dpr: 2,
+    scene,
+    view: { az: 45, el: 12, zoom: 1 },
+    highlight: { round: 3, selected: 2 },
+    practice: false,
+    activeIndex: 0,
+    markers: [{ round: 2, index: 2, anchor: 'top', color: '#2FA36B' }],
+  });
+  assertFiniteCalls(ctx, 'drawScene markers');
+
+  // 命中测试：把第 3 圈第 2 针的顶点投影回屏幕，再点击那里应命中同一针
+  const analysis = crochetStore.getPartAnalysis(doc, 0);
+  const tube = scene.parts[0].geo.tubes.find((t) => t.round === 3 && t.index === 2);
+  assert.ok(tube, '应能取到第 3 圈第 2 针的线圈');
+  // 用一个足够大的画布，用 hitTest 扫描整屏找到命中点
+  let hit = null;
+  for (let x = 0; x < 340 && !hit; x += 4) {
+    for (let y = 0; y < 260 && !hit; y += 4) {
+      const h = crochetRender.hitTest(scene, 0, { az: 45, el: 12, zoom: 1 }, 340, 260, x, y);
+      if (h && h.round === 3 && h.index === 2) hit = h;
+    }
+  }
+  assert.ok(hit, '应能通过屏幕坐标命中第 3 圈第 2 针');
+  assert.ok(crochetRender.hitTest(scene, 0, { az: 45, el: 12, zoom: 1 }, 340, 260, -100, -100) === null, '空白处不应命中');
+  void analysis;
+});
+
+await test('钩织逐针图：渲染到画布节点且尺寸合理', () => {
+  crochetStore.openSample('coaster');
+  const doc = crochetStore.ensure();
+  const analyses = crochetStore.getAnalyses(doc);
+  const plan = sheetPlan(doc, analyses);
+  assert.equal(plan.width, 1180);
+  assert.ok(plan.height > 200);
+  const canvas = { width: 0, height: 0, getContext: () => makeCtx() };
+  const out = crochetSheet.renderSheet(canvas, doc, analyses);
+  assert.equal(canvas.width, 1180 * 2);
+  assert.equal(canvas.height, out.height);
+  assert.equal(out.width, 1180 * 2);
+  // 只导出单个部件
+  const canvas2 = { width: 0, height: 0, getContext: () => makeCtx() };
+  const out2 = crochetSheet.renderSheet(canvas2, doc, analyses, 0);
+  assert.ok(out2.height > 0);
+});
+
+await test('页面冒烟：钩织工作台新增编辑与导出入口', async () => {
+  crochetStore.openSample('ball');
+  crochetStore.selectStitch(3, 2);
+  const page = loadPage('./pages/crochet/workspace/workspace.js');
+  page.onLoad();
+  page.onShow();
+  assert.ok(page.data.colors.length >= 1);
+  assert.equal(page.data.notes, crochetStore.ensure().notes || '');
+
+  // 诊断跳转（先制造一条错误）
+  page.onTextInput({ detail: { value: page.data.text + '\nR99: 3V (99)' } });
+  assert.ok(page.data.diagnostics.length > 0);
+  const diag = page.data.diagnostics[0];
+  page.onJumpToLine({ currentTarget: { dataset: { line: diag.line } } });
+  assert.ok(page.data.textCursor >= 0);
+  assert.equal(page.data.textFocus, true);
+
+  // 颜色表
+  const oldLen = page.data.colors.length;
+  page.onAddColor();
+  assert.equal(page.data.colors.length, oldLen + 1);
+  page.onColorInput({ currentTarget: { dataset: { idx: 0, field: 'name' } }, detail: { value: '主色' } });
+  assert.equal(crochetStore.ensure().colors[0].name, '主色');
+  page.onDeleteColor({ currentTarget: { dataset: { idx: oldLen } } });
+  assert.equal(page.data.colors.length, oldLen);
+
+  // 材料备注 / 片钩起始圈
+  page.onHookInput({ detail: { value: '3.0mm' } });
+  page.onYarnInput({ detail: { value: '4 股牛奶棉' } });
+  page.onNotesInput({ detail: { value: '收尾塞棉' } });
+  assert.equal(crochetStore.ensure().hook, '3.0mm');
+  assert.equal(crochetStore.ensure().notes, '收尾塞棉');
+  page.onFlatSwitch({ detail: { value: true } });
+  page.onFlatFromInput({ detail: { value: '2' } });
+  page.onApplyFlatFrom();
+  assert.equal(crochetStore.ensure().parts[0].flatFrom, 2);
+  page.onFlatSwitch({ detail: { value: false } });
+  assert.equal(crochetStore.ensure().parts[0].flatFrom, null);
+
+  // 缝合摆位
+  page.onAddPart();
+  const p2 = crochetStore.ensure().parts[1];
+  assert.equal(page.data.parentOptions.length, 1);
+  page.onAttachRoundInput({ detail: { value: '4' } });
+  page.onAttachPlace({ detail: { value: 2 } }); // 'front'
+  page.onAttachOffsetInput({ currentTarget: { dataset: { key: 'dy' } }, detail: { value: '0.5' } });
+  page.onSaveAttach();
+  const att = crochetStore.ensure().attaches;
+  assert.equal(att.length, 1);
+  assert.equal(att[0].partId, p2.id);
+  assert.equal(att[0].toRound, 4);
+  assert.equal(att[0].place, 'front');
+  assert.equal(att[0].dy, 0.5);
+  assert.ok(page.data.attachText.includes('第 4 圈'));
+  page.onRemoveAttach();
+  assert.equal(crochetStore.ensure().attaches, undefined);
+  crochetStore.removePart(1);
+
+  // 预览：来源针高亮、缝合点、从选中针跟练
+  crochetStore.addPart();
+  const main = crochetStore.ensure().parts[0];
+  const ear = crochetStore.ensure().parts[1];
+  crochetStore.setAttach({ partId: ear.id, toPartId: main.id, toRound: 3, place: 'top' });
+  page.onPickPart({ currentTarget: { dataset: { idx: 0 } } });
+  page.onTab({ currentTarget: { dataset: { tab: 'preview' } } });
+  page.onPickRound({ currentTarget: { dataset: { n: 3 } } });
+  assert.ok(page.data.roundAttaches.length >= 1);
+  page.onPickStitch({ currentTarget: { dataset: { i: 2 } } });
+  assert.ok(page.data.detail);
+  const sourceCells = page.data.stitches.filter((s) => s.source);
+  assert.ok(sourceCells.length >= 1, '选中针在上一圈吃进的针应标出来');
+  page.onPracticeSelected();
+  assert.equal(page.data.tab, 'practice');
+  assert.equal(page.data.practice.index, 3);
+  assert.equal(page.data.practice.round, 3);
+  // 画布缩放
+  page.onZoomIn();
+  assert.ok(page.practiceView.zoom > 1);
+  page.onZoomOut();
+  // 画布点击选针
+  page.onTab({ currentTarget: { dataset: { tab: 'preview' } } });
+  page.onCanvasStart({ touches: [{ x: -100, y: -100 }] });
+  page.onCanvasEnd();
+  page.onCanvasStart({ touches: [{ x: 170, y: 130 }] });
+  page.onCanvasMove({ touches: [{ x: 180, y: 140 }] });
+  page.onCanvasEnd();
+  // 双指缩放
+  page.onCanvasStart({ touches: [{ x: 100, y: 100 }, { x: 200, y: 100 }] });
+  page.onCanvasMove({ touches: [{ x: 80, y: 100 }, { x: 220, y: 100 }] });
+  page.onCanvasEnd();
+  assert.ok(page.editView.zoom > 1);
+
+  // 导出逐针图 / 导入工程 / 分享
+  page.onExportPng();
+  assert.equal(page.data.exportOpen, true);
+  assert.equal(page.data.exportLoading, false);
+  assert.ok(page.exportCanvas);
+  await page.onSaveExportPng();
+  page.onCloseExport();
+  // 导入工程：chooseMessageFile 返回 crochet 工程
+  const proj = JSON.parse(crochetStore.saveProjectJSON());
+  const originalChoose = wx.chooseMessageFile;
+  const baseFs = wx.getFileSystemManager();
+  wx.getFileSystemManager = () => Object.assign({}, baseFs, {
+    readFile: (o) => {
+      o.success({ data: JSON.stringify(proj) });
+    },
+  });
+  wx.chooseMessageFile = (o) => o.success({ tempFiles: [{ path: 'file:///tmp/proj.json' }] });
+  page.onImportProject();
+  assert.equal(page.data.tab, 'edit');
+  wx.chooseMessageFile = originalChoose;
+  wxCalls.sharedFile = null;
+  await page.onShareProject();
+  assert.ok(wxCalls.sharedFile && /.json$/.test(wxCalls.sharedFile.fileName));
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

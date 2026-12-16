@@ -551,3 +551,162 @@ page {
 .disabled {
   opacity: 0.4;
 }
+
+/* 颜色表 / 材料 / 片钩 */
+.cr-flatfrom-input {
+  width: 120rpx;
+  height: 64rpx;
+  text-align: center;
+  font-size: 26rpx;
+  padding: 0 12rpx;
+}
+
+.cr-color-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 10rpx 0;
+}
+
+.cr-color-hex {
+  width: 190rpx;
+  height: 64rpx;
+  font-size: 24rpx;
+  padding: 0 14rpx;
+}
+
+.cr-color-name {
+  flex: 1;
+  height: 64rpx;
+  font-size: 24rpx;
+  padding: 0 14rpx;
+}
+
+.cr-color-del {
+  width: 48rpx;
+  height: 48rpx;
+  border-radius: 50%;
+  background: rgba(36, 24, 18, 0.08);
+  color: #7A6A5C;
+  font-size: 22rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 10rpx;
+  flex-shrink: 0;
+}
+
+.cr-notes {
+  min-height: 160rpx;
+  font-size: 26rpx;
+}
+
+/* 缝合摆位 */
+.cr-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 68rpx;
+  height: 68rpx;
+  font-size: 25rpx;
+}
+
+.cr-num-input {
+  width: 120rpx;
+  height: 64rpx;
+  text-align: center;
+  font-size: 25rpx;
+  padding: 0 10rpx;
+}
+
+/* 预览：缝合点与来源针 */
+.cr-round-attaches {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cr-round-attaches-label {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #7A5A2A;
+  margin-right: 12rpx;
+}
+
+.cr-chip-join {
+  background: #FFF3D6;
+  border-color: #F1DFC2;
+  color: #7A5A2A;
+}
+
+.cr-stitch.is-source {
+  box-shadow: 0 0 0 4rpx #2FA36B;
+}
+
+/* 画布缩放按钮 */
+.cr-canvas-zoom {
+  position: absolute;
+  right: 16rpx;
+  bottom: 48rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.cr-zoom-btn {
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.94);
+  border: 2rpx solid rgba(36, 24, 18, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 32rpx;
+  font-weight: 700;
+  color: #241812;
+  margin-top: 10rpx;
+  box-shadow: 0 6rpx 14rpx rgba(60, 36, 16, 0.12);
+}
+
+/* 逐针图导出 */
+.cr-export-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F1EAE0;
+  border-radius: 20rpx;
+  padding: 16rpx;
+  min-height: 200rpx;
+}
+
+.cr-export-canvas {
+  display: block;
+  border-radius: 12rpx;
+  box-shadow: 0 8rpx 24rpx rgba(60, 36, 16, 0.16);
+}
+
+.cr-export-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(241, 234, 224, 0.85);
+  color: #7A6A5C;
+  font-size: 26rpx;
+}
+
+.cr-export-foot {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 16rpx 30rpx;
+  padding-bottom: calc(16rpx + env(safe-area-inset-bottom));
+  border-top: 2rpx solid rgba(36, 24, 18, 0.08);
+}

@@ -4,12 +4,24 @@ const P = Engine.pindou;
 const store = require('../../../utils/crochet-store');
 const render = require('../../../utils/crochet-render');
 const canvasUtil = require('../../../utils/canvas');
+const files = require('../../../utils/files');
+const sheet = require('../../../utils/crochet-sheet');
 const session = require('../../../utils/session');
 const nav = require('../../../utils/nav');
 
 function shortSym(def) {
   return def.symbol.length > 2 ? def.symbol.slice(0, 2) : def.symbol;
 }
+
+const ATTACH_PLACES = [
+  { value: 'top', label: '顶部（坐在上面）' },
+  { value: 'bottom', label: '底部（挂在下面）' },
+  { value: 'front', label: '正面' },
+  { value: 'back', label: '背面' },
+  { value: 'side-l', label: '左侧' },
+  { value: 'side-r', label: '右侧' },
+  { value: 'cover', label: '套在外面（帽子/外罩）' },
+];
 
 function clampEl(v) {
   return Math.max(-85, Math.min(85, v));
@@ -26,8 +38,31 @@ Page({
     partIndex: 0,
     partName: '',
     text: '',
+    textCursor: -1,
+    textFocus: false,
     textPlaceholder: '例如：\nR1: 6X (6)\nR2: 6V (12)\nR3: (X, V)*6 (18)',
     flatMode: false,
+    flatFrom: 1,
+    colors: [],
+    hook: '',
+    yarnSpec: '',
+    notes: '',
+    attachText: '',
+    attaches: [],
+    attachParentName: '',
+    attachParentIndex: 0,
+    attachPlaceIndex: 0,
+    attachPlaceLabel: '顶部（坐在上面）',
+    attachDraft: { toPartId: '', toRound: 1, place: 'top', dx: '', dy: '', dz: '' },
+    attachDraftParentName: '',
+    attachPlaces: ATTACH_PLACES,
+    parentOptions: [],
+    roundAttaches: [],
+    exportOpen: false,
+    exportCssW: 0,
+    exportCssH: 0,
+    exportLoading: false,
+    savingPng: false,
     diagnostics: [],
     diagBadge: '✓ 图解无误',
     diagClass: 'ok',
@@ -135,11 +170,56 @@ Page({
       parts: doc.parts.map((p, i) => ({ id: p.id, name: p.name || `部件${i + 1}` })),
       partIndex: pi,
       partName: (part && part.name) || `部件${pi + 1}`,
-      flatMode: !!(part && part.flatFrom),
+      flatMode: part && part.flatFrom !== null && part.flatFrom !== undefined,
+      flatFrom: (part && part.flatFrom) || 1,
+      colors: (doc.colors || []).map((c) => ({ name: c.name, hex: c.hex })),
+      hook: doc.hook || '',
+      yarnSpec: doc.yarnSpec || '',
+      notes: doc.notes || '',
       diagBadge: badge,
       diagClass: cls,
       diagnostics: parsed.diagnostics.map((d, idx) => ({ id: idx, line: d.line, message: d.message, severity: d.severity })),
       rounds: parsed.rounds.map((r) => ({ n: r.n, total: r.total, flat: r.flat, raw: r.raw })),
+    });
+    this.refreshAttachEditor();
+  },
+
+  // ---------- 缝合摆位编辑 ----------
+
+  refreshAttachEditor() {
+    const doc = store.ensure();
+    const pi = Math.min(store.state.partIndex, doc.parts.length - 1);
+    const part = doc.parts[pi];
+    if (!part) return;
+    const cur = (doc.attaches || []).find((a) => a.partId === part.id);
+    const parentOptions = doc.parts.map((p, i) => ({ id: p.id, name: p.name || '部件' + (i + 1), index: i }));
+    const other = parentOptions.filter((p) => p.id !== part.id);
+    const draftParentId = cur ? cur.toPartId : (other[0] && other[0].id) || '';
+    const draftParentName = (parentOptions.find((p) => p.id === draftParentId) || {}).name || '—';
+    const place = cur ? cur.place : 'top';
+    const placeIndex = Math.max(0, ATTACH_PLACES.findIndex((p) => p.value === place));
+    let attachText = '';
+    if (cur) {
+      const parentName = (parentOptions.find((p) => p.id === cur.toPartId) || {}).name || '';
+      attachText = '缝在「' + parentName + '」第 ' + cur.toRound + ' 圈';
+    }
+    this.setData({
+      attaches: (doc.attaches || []).filter((a) => a.partId === part.id),
+      parentOptions: parentOptions.filter((p) => p.id !== part.id).map((p) => ({ id: p.id, name: p.name, index: p.index })),
+      attachText,
+      attachParentName: draftParentName,
+      attachParentIndex: Math.max(0, other.findIndex((p) => p.id === draftParentId)),
+      attachPlaceIndex: placeIndex,
+      attachPlaceLabel: ATTACH_PLACES[placeIndex].label,
+      attachDraft: {
+        toPartId: draftParentId,
+        toRound: cur ? cur.toRound : 1,
+        place,
+        dx: cur && cur.dx != null ? String(cur.dx) : '',
+        dy: cur && cur.dy != null ? String(cur.dy) : '',
+        dz: cur && cur.dz != null ? String(cur.dz) : '',
+      },
+      attachDraftParentName: draftParentName,
     });
   },
 
@@ -180,6 +260,16 @@ Page({
     if (st.selected !== null && (st.selected < 0 || st.selected >= r.stitches.length)) {
       st.selected = null;
     }
+    // 选中针在上一圈的来源针（被吃进的针）
+    const sourceSet = new Set();
+    const prevRound = parsed.byRound[r.n - 1];
+    if (st.selected !== null && prevRound) {
+      const selStitch = r.stitches[st.selected];
+      if (selStitch && selStitch.targetStart >= 0) {
+        for (let k = selStitch.targetStart; k <= selStitch.targetEnd; k++) sourceSet.add(k);
+      }
+    }
+    const isPrevRoundSelected = prevRound && parsed.byRound[r.n + 1] && st.selected !== null;
     const stitches = r.stitches.map((s, i) => {
       const def = C.STITCHES[s.key];
       const ink = P.contrastInk(def.color);
@@ -190,6 +280,7 @@ Page({
         symbol: shortSym(def),
         color: def.color,
         ink,
+        source: sourceSet.has(i),
         style: `background:${def.color};color:${ink}`,
       };
     });
@@ -232,6 +323,12 @@ Page({
         colorHex: s.color,
       };
     }
+    const joins = (doc.attaches || []).filter((a) => a.toPartId === analysis.part.id && a.toRound === r.n);
+    const roundAttaches = joins.map((a) => {
+      const idx = doc.parts.findIndex((p) => p.id === a.partId);
+      const name = doc.parts[idx] ? doc.parts[idx].name : a.partId;
+      return { partId: a.partId, partIndex: idx, text: name + ' 缝在' + (r.n === 1 ? '顶部' : '第 ' + r.n + ' 圈') + '的' + C.placeLabel(a.place) };
+    });
     const maxStitch = Math.max.apply(null, rounds.map((x) => x.total).concat([0]));
     this.setData({
       previewMeta: `${analysis.part.name} · ${rounds.length} 圈 · 最大 ${maxStitch} 针`,
@@ -246,6 +343,7 @@ Page({
       legend,
       selected: st.selected,
       detail,
+      roundAttaches,
     });
   },
 
@@ -388,11 +486,30 @@ Page({
       });
   },
 
+  currentView() {
+    return this.data.tab === 'practice' ? this.practiceView : this.editView;
+  },
+
+  /** 当前选中针在本圈的来源针标记（上一圈被吃进的针） */
+  collectMarkers() {
+    const st = store.state;
+    if (st.selected === null) return [];
+    const doc = store.ensure();
+    const analysis = store.getPartAnalysis(doc, st.partIndex);
+    const r = analysis.parsed.byRound[st.round];
+    if (!r || !r.stitches[st.selected]) return [];
+    const s = r.stitches[st.selected];
+    if (s.targetStart < 0) return [];
+    const out = [];
+    for (let k = s.targetStart; k <= s.targetEnd; k++) out.push({ round: st.round - 1, index: k, anchor: 'top', color: '#2FA36B' });
+    return out;
+  },
+
   drawActive() {
     if (this.data.tab === 'edit' || !this.activeCanvas) return;
     const st = store.state;
     const practice = this.data.tab === 'practice';
-    const view = practice ? this.practiceView : this.editView;
+    const view = this.currentView();
     const scene = this.getScene();
     render.drawScene(this.activeCanvas.ctx, {
       width: this.activeCanvas.width,
@@ -403,6 +520,7 @@ Page({
       highlight: st.selected !== null ? { round: st.round, selected: st.selected } : null,
       practice,
       activeIndex: st.partIndex,
+      markers: practice ? [] : this.collectMarkers(),
     });
   },
 
@@ -414,27 +532,84 @@ Page({
   },
 
   onCanvasStart(e) {
-    const t = e.touches && e.touches[0];
+    const touches = e.touches || [];
+    if (touches.length >= 2) {
+      const a = this.drawPoint(touches[0]);
+      const b = this.drawPoint(touches[1]);
+      this.pinch = {
+        dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+        zoom: this.currentView().zoom || 1,
+      };
+      this.dragLast = null;
+      return;
+    }
+    const t = touches[0];
     if (!t) return;
     this.dragLast = this.drawPoint(t);
+    this.dragStart = this.drawPoint(t);
+    this.dragMoved = false;
     if (this.data.viewPreset !== '') this.setData({ viewPreset: '' });
   },
 
   onCanvasMove(e) {
-    const t = e.touches && e.touches[0];
+    const touches = e.touches || [];
+    if (touches.length >= 2 && this.pinch) {
+      const a = this.drawPoint(touches[0]);
+      const b = this.drawPoint(touches[1]);
+      const dist = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      const view = this.currentView();
+      view.zoom = Math.max(0.35, Math.min(4, this.pinch.zoom * (dist / this.pinch.dist)));
+      this.drawActive();
+      return;
+    }
+    const t = touches[0];
     if (!t || !this.dragLast) return;
     const p = this.drawPoint(t);
     const dx = p.x - this.dragLast.x;
     const dy = p.y - this.dragLast.y;
+    if (Math.abs(p.x - this.dragStart.x) + Math.abs(p.y - this.dragStart.y) > 6) this.dragMoved = true;
     this.dragLast = p;
-    const view = this.data.tab === 'practice' ? this.practiceView : this.editView;
+    const view = this.currentView();
     view.az = (view.az + dx * 0.55) % 360;
     view.el = clampEl(view.el + dy * 0.4);
     this.drawActive();
   },
 
   onCanvasEnd() {
+    if (this.pinch) {
+      this.pinch = null;
+      this.dragLast = null;
+      return;
+    }
+    // 没有拖动 → 视为点击选针（仅立体预览页）
+    if (this.dragLast && !this.dragMoved && this.data.tab === 'preview') {
+      this.pickAtPoint(this.dragLast);
+    }
     this.dragLast = null;
+  },
+
+  pickAtPoint(p) {
+    if (!this.activeCanvas) return;
+    const scene = this.getScene();
+    const hit = render.hitTest(scene, store.state.partIndex, this.currentView(), this.activeCanvas.width, this.activeCanvas.height, p.x, p.y);
+    if (!hit) return;
+    store.selectStitch(hit.round, hit.index);
+    this.refreshPreview();
+    this.drawActive();
+  },
+
+  zoomBy(factor) {
+    const view = this.currentView();
+    view.zoom = Math.max(0.35, Math.min(4, (view.zoom || 1) * factor));
+    this.drawActive();
+  },
+
+  onZoomIn() {
+    this.zoomBy(1.2);
+  },
+
+  onZoomOut() {
+    this.zoomBy(1 / 1.2);
   },
 
   onViewPreset(e) {
@@ -485,8 +660,177 @@ Page({
   },
 
   onFlatSwitch(e) {
-    store.setPartFlatFrom(store.state.partIndex, e.detail.value ? 1 : null);
+    const from = e.detail.value ? this.data.flatFrom || 1 : null;
+    store.setPartFlatFrom(store.state.partIndex, from);
     this.refreshHeader();
+  },
+
+  onFlatFromInput(e) {
+    const v = parseInt(e.detail.value, 10);
+    if (!isNaN(v)) this.data.flatFrom = Math.max(1, Math.min(400, v));
+  },
+
+  onApplyFlatFrom() {
+    if (!this.data.flatMode) return;
+    const from = Math.max(1, Math.min(400, this.data.flatFrom || 1));
+    store.setPartFlatFrom(store.state.partIndex, from);
+    this.refreshHeader();
+  },
+
+  onJumpToLine(e) {
+    const line = Number(e.currentTarget.dataset.line) || 1;
+    const text = String(this.data.text || '');
+    let offset = 0;
+    const lines = text.split(String.fromCharCode(10));
+    for (let i = 0; i < line - 1 && i < lines.length; i++) offset += lines[i].length + 1;
+    this.setData({ textCursor: Math.min(offset, text.length), textFocus: true });
+  },
+
+  onColorInput(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const field = e.currentTarget.dataset.field;
+    const doc = store.ensure();
+    const colors = (doc.colors || []).map((c) => ({ name: c.name, hex: c.hex }));
+    if (!colors[idx]) return;
+    const v = String(e.detail.value || '').trim();
+    if (field === 'hex') {
+      if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+      colors[idx].hex = v.toUpperCase();
+    } else {
+      colors[idx].name = v.slice(0, 12);
+    }
+    store.setColors(colors);
+    this.data.colors = colors;
+    this.refreshHeader();
+  },
+
+  onAddColor() {
+    const doc = store.ensure();
+    const colors = (doc.colors || []).map((c) => ({ name: c.name, hex: c.hex }));
+    colors.push({ name: '新颜色' + (colors.length + 1), hex: '#C9A9A6' });
+    store.setColors(colors);
+    this.refreshHeader();
+  },
+
+  onDeleteColor(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    const doc = store.ensure();
+    if ((doc.colors || []).length <= 1) {
+      this.toast('至少保留一种颜色');
+      return;
+    }
+    const c = doc.colors[idx];
+    if (!c) return;
+    wx.showModal({
+      title: '删除颜色',
+      content: '删除「' + (c.name || c.hex) + '」？文本里仍引用它时，会按默认色显示。',
+      confirmColor: '#E0632F',
+      success: (res) => {
+        if (!res.confirm) return;
+        store.setColors(doc.colors.filter((_, k) => k !== idx));
+        this.refreshHeader();
+      },
+    });
+  },
+
+  onHookInput(e) {
+    store.setMaterial({ hook: String(e.detail.value || '').slice(0, 20) });
+    this.data.hook = e.detail.value;
+  },
+
+  onYarnInput(e) {
+    store.setMaterial({ yarnSpec: String(e.detail.value || '').slice(0, 30) });
+    this.data.yarnSpec = e.detail.value;
+  },
+
+  onNotesInput(e) {
+    store.setNotes(String(e.detail.value || '').slice(0, 300));
+    this.data.notes = e.detail.value;
+  },
+
+  onAttachPickParent() {
+    if (!this.data.attachDraft.toPartId) {
+      this.toast('没有其他部件可缝合，先新增一个部件');
+      return;
+    }
+    this.onSaveAttach();
+  },
+
+  onAttachParent(e) {
+    const idx = Number(e.detail.value);
+    const opt = this.data.parentOptions[idx];
+    if (!opt) return;
+    const draft = Object.assign({}, this.data.attachDraft, { toPartId: opt.id, toRound: 1 });
+    this.setData({ attachDraft: draft, attachParentIndex: idx, attachParentName: opt.name, attachDraftParentName: opt.name });
+  },
+
+  onAttachRoundInput(e) {
+    const v = parseInt(e.detail.value, 10);
+    const draft = Object.assign({}, this.data.attachDraft, { toRound: isNaN(v) ? 1 : Math.max(1, v) });
+    this.setData({ attachDraft: draft });
+  },
+
+  onAttachPlace(e) {
+    const idx = Number(e.detail.value);
+    const place = ATTACH_PLACES[idx];
+    if (!place) return;
+    this.setData({ attachDraft: Object.assign({}, this.data.attachDraft, { place: place.value }), attachPlaceIndex: idx, attachPlaceLabel: place.label });
+  },
+
+  onAttachOffsetInput(e) {
+    const key = e.currentTarget.dataset.key;
+    const draft = Object.assign({}, this.data.attachDraft);
+    draft[key] = e.detail.value;
+    this.setData({ attachDraft: draft });
+  },
+
+  saveAttachFromDraft() {
+    const doc = store.ensure();
+    const pi = Math.min(store.state.partIndex, doc.parts.length - 1);
+    const part = doc.parts[pi];
+    const d = this.data.attachDraft;
+    if (!part || !d.toPartId || d.toPartId === part.id) return null;
+    const toRound = Math.max(1, Math.round(Number(d.toRound) || 1));
+    const attach = { partId: part.id, toPartId: d.toPartId, toRound, place: d.place || 'top' };
+    const num = (v) => {
+      const n = Number(v);
+      return v !== '' && v != null && Number.isFinite(n) && n !== 0 ? n : undefined;
+    };
+    const dx = num(d.dx);
+    const dy = num(d.dy);
+    const dz = num(d.dz);
+    if (dx !== undefined) attach.dx = dx;
+    if (dy !== undefined) attach.dy = dy;
+    if (dz !== undefined) attach.dz = dz;
+    store.setAttach(attach);
+    return attach;
+  },
+
+  onSaveAttach() {
+    const attach = this.saveAttachFromDraft();
+    if (!attach) {
+      this.toast('请选择要缝到的部件');
+      return;
+    }
+    this.refreshHeader();
+    this.invalidateScene();
+    this.toast('已更新缝合摆位');
+  },
+
+  onRemoveAttach() {
+    const doc = store.ensure();
+    const pi = Math.min(store.state.partIndex, doc.parts.length - 1);
+    const part = doc.parts[pi];
+    if (!part) return;
+    store.removeAttach(part.id);
+    this.refreshHeader();
+    this.invalidateScene();
+    this.toast('已拆下，恢复独立摆放');
+  },
+
+  invalidateScene() {
+    this.scene = null;
+    if (this.data.tab !== 'edit') this.drawActive();
   },
 
   onPickPart(e) {
@@ -595,6 +939,29 @@ Page({
       store.markStitchSeen(this.data.detail.key);
       this.openCard(this.data.detail.key);
     }
+  },
+
+  onPracticeSelected() {
+    const st = store.state;
+    const n = this.data.roundN || 1;
+    store.enterPractice(st.selected !== null ? { round: n, index: st.selected } : { round: n, index: 0 });
+    this.lastPracticeRound = -1;
+    this.autoCardShown = -1;
+    this.setData({ tab: 'practice' }, () => {
+      this.refreshPractice();
+      wx.nextTick(() => this.setupActiveCanvas());
+    });
+  },
+
+  onPickStitchPart(e) {
+    const idx = Number(e.currentTarget.dataset.idx);
+    if (idx < 0) return;
+    store.selectPart(idx);
+    this.syncText();
+    this.refreshHeader();
+    this.refreshPreview();
+    this.invalidateScene();
+    wx.nextTick(() => this.setupActiveCanvas());
   },
 
   onPracticeThisRound() {
@@ -811,6 +1178,132 @@ Page({
       data: text,
       success: () => this.toast('工程 JSON 已复制'),
     });
+  },
+
+  exportFileName() {
+    const doc = store.ensure();
+    return (doc.title || '钩织作品').replace(/[\/:*?"<>|]/g, '_');
+  },
+
+  getPixelCanvasSize() {
+    try {
+      const w = wx.getWindowInfo ? wx.getWindowInfo() : wx.getSystemInfoSync();
+      return { width: w.windowWidth, height: w.windowHeight };
+    } catch (e) {
+      return { width: 375, height: 667 };
+    }
+  },
+
+  onExportPng() {
+    const doc = store.ensure();
+    const analyses = store.getAnalyses(doc);
+    const plan = sheet.planSheet(doc, analyses);
+    const win = this.getPixelCanvasSize();
+    const maxW = win.width - 64;
+    const maxH = Math.round(win.height * 0.5);
+    let cssW = maxW;
+    let cssH = Math.round((cssW * plan.height) / plan.width);
+    if (cssH > maxH) {
+      cssH = maxH;
+      cssW = Math.round((cssH * plan.width) / plan.height);
+    }
+    this.setData({ exportOpen: true, exportCssW: cssW, exportCssH: cssH, exportLoading: true });
+    wx.nextTick(() => this.renderExportPng());
+  },
+
+  renderExportPng() {
+    wx.createSelectorQuery()
+      .in(this)
+      .select('#exportCanvas')
+      .fields({ node: true, size: true })
+      .exec((res) => {
+        const info = res && res[0];
+        if (!info || !info.node) {
+          this.setData({ exportLoading: false });
+          return;
+        }
+        try {
+          const doc = store.ensure();
+          const analyses = store.getAnalyses(doc);
+          sheet.renderSheet(info.node, doc, analyses);
+          this.exportCanvas = info.node;
+          this.setData({ exportLoading: false });
+        } catch (e) {
+          this.setData({ exportLoading: false });
+          this.toast('逐针图生成失败');
+        }
+      });
+  },
+
+  onCloseExport() {
+    this.exportCanvas = null;
+    this.setData({ exportOpen: false });
+  },
+
+  async onSaveExportPng() {
+    if (!this.exportCanvas || this.data.savingPng) return;
+    this.setData({ savingPng: true });
+    try {
+      const file = await canvasUtil.canvasToTempFile(this.exportCanvas);
+      await canvasUtil.saveFileToAlbum(file);
+      wx.showToast({ title: '已保存到相册', icon: 'success' });
+    } catch (e) {
+      const msg = (e && e.message) || '';
+      if (!/auth|deny|cancel/i.test(msg)) wx.showToast({ title: '保存失败', icon: 'none' });
+    }
+    this.setData({ savingPng: false });
+  },
+
+  onImportProject() {
+    this.setData({ moreOpen: false });
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      extension: ['json'],
+      success: (res) => {
+        const f = res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        const fsObj = wx.getFileSystemManager();
+        fsObj.readFile({
+          filePath: f.path,
+          encoding: 'utf8',
+          success: (r) => {
+            let json = null;
+            try {
+              json = JSON.parse(r.data);
+            } catch (e) {
+              this.toast('文件不是有效的 JSON');
+              return;
+            }
+            const err = store.loadProjectJson(json);
+            if (err) {
+              this.toast(err);
+              return;
+            }
+            this.invalidateScene();
+            this.syncText();
+            this.refreshHeader();
+            this.setData({ tab: 'edit' }, () => {
+              this.activeCanvas = null;
+              this.refreshTabData();
+            });
+            this.toast('已导入钩织工程（更新：' + (store.ensure().title || '未命名') + '）');
+          },
+          fail: () => this.toast('读取文件失败'),
+        });
+      },
+      fail: () => {},
+    });
+  },
+
+  async onShareProject() {
+    const text = store.saveProjectJSON();
+    try {
+      await files.shareTextFile(this.exportFileName() + '.json', text);
+    } catch (e) {
+      wx.setClipboardData({ data: text });
+      this.toast(e.message === 'unsupported' ? '当前版本不支持发文件，已复制 JSON' : '发送未完成，已复制 JSON');
+    }
   },
 
   onBackHome() {

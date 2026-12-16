@@ -57,7 +57,7 @@ function buildScene(doc, activeIndex) {
   const center = { x: (minX + maxX) / 2, y: (minY + maxY) / 2, z: (minZ + maxZ) / 2 };
   const radius = Math.max(1, 0.5 * Math.hypot(dx, dy, dz));
   const flat = analyses[activeIndex] && analyses[activeIndex].parsed.rounds.some((r) => r.flat);
-  return { analyses, parts, center, radius, tubeCount, flat };
+  return { analyses, parts, center, radius, tubeCount, flat, attaches: doc.attaches || [] };
 }
 
 function projectPoint(p, center) {
@@ -144,7 +144,7 @@ function convexHull(pts) {
  * opts: { width, height, dpr, scene, view:{az,el,zoom}, highlight:{round,selected}|null, practice:boolean }
  */
 function drawScene(ctx, opts) {
-  const { width, height, dpr, scene, view, highlight, practice } = opts;
+  const { width, height, dpr, scene, view, highlight, practice, markers } = opts;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#F3EEE3';
   ctx.fillRect(0, 0, width, height);
@@ -329,9 +329,30 @@ function drawScene(ctx, opts) {
   prims.sort((a, b) => a.depth - b.depth);
   for (const p of prims) p.draw();
 
+  // 来源针 / 缝合点等辅助标记
+  const activePart = scene.parts[opts.activeIndex != null ? opts.activeIndex : 0];
+  if (activePart && markers && markers.length) {
+    for (const mk of markers) {
+      const id = C.stitchId(mk.round, mk.index);
+      const top = activePart.geo.tops.get(id);
+      const hole = activePart.geo.holes.get(id);
+      const anchor = mk.anchor === 'hole' ? hole : top;
+      if (!anchor) continue;
+      const p = proj.project(anchor);
+      const r = Math.max(2.6, scale * (mk.anchor === 'hole' ? 0.17 : 0.15));
+      ctx.beginPath();
+      ctx.arc(p.sx, p.sy, r, 0, TAU);
+      ctx.fillStyle = mk.color || '#2FA36B';
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+  }
+
   // 高亮当前针的入针孔与顶部
   if (highlight && highlight.selected !== null) {
-    const part = scene.parts[opts.activeIndex != null ? opts.activeIndex : 0];
+    const part = activePart;
     if (part) {
       const id = C.stitchId(highlight.round, highlight.selected);
       const hole = part.geo.holes.get(id);
@@ -373,4 +394,31 @@ function drawScene(ctx, opts) {
   }
 }
 
-module.exports = { buildScene, drawScene, shadeColor };
+/**
+ * 屏幕坐标命中测试：把当前部件每根线圈的顶点投影到屏幕，返回最近的一针。
+ * 返回 { round, index, dist } 或 null。
+ */
+function hitTest(scene, activeIndex, view, width, height, x, y) {
+  const part = scene.parts[activeIndex != null ? activeIndex : 0];
+  if (!part) return null;
+  const proj = makeProjector(view, width, height, scene, view.zoom);
+  let best = null;
+  let bestD = Infinity;
+  for (const tube of part.geo.tubes) {
+    const pts = sampleTube(tube.points);
+    for (const pt of pts) {
+      const p = proj.project(pt);
+      const d = Math.hypot(p.sx - x, p.sy - y);
+      if (d < bestD) {
+        bestD = d;
+        best = { round: tube.round, index: tube.index };
+      }
+    }
+  }
+  if (!best) return null;
+  const threshold = Math.max(12, (Math.max(1.1, 0.8 * proj.scale)) * 1.6);
+  if (bestD > threshold) return null;
+  return { round: best.round, index: best.index, dist: bestD };
+}
+
+module.exports = { buildScene, drawScene, shadeColor, hitTest };

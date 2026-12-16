@@ -29,6 +29,7 @@
       <button class="btn btn-ghost grow" bindtap="onNewBlank">空白作品</button>
       <button class="btn btn-ghost grow ml16" bindtap="onGoImage">图片转片钩图解</button>
     </view>
+    <button class="btn btn-ghost btn-block" bindtap="onImportProject">打开钩织工程文件</button>
     <button wx:if="{{hasSaved}}" class="btn btn-warm btn-block" bindtap="onContinue">
       继续上次的「{{savedTitle || '未命名作品'}}」
     </button>

@@ -52,7 +52,7 @@ Page({
     }
     store.restore();
     this.refreshSaved();
-    this.setData({ userName: sess.name || '', multiApp: apps.length > 1 });
+    this.setData({ userName: sess.name || '', multiApp: apps.length > 1 && apps.indexOf('pindou') >= 0 });
     this.setData({ syncing: true });
     store.hydrateFromServer().then((changed) => {
       this.setData({ syncing: false });
@@ -117,6 +117,40 @@ Page({
   onContinue() {
     if (store.restore()) this.openWorkspace();
     else this.toast('没有找到上次的存档');
+  },
+
+  onImportProject() {
+    wx.chooseMessageFile({
+      count: 1,
+      type: 'file',
+      extension: ['json'],
+      success: (res) => {
+        const f = res.tempFiles && res.tempFiles[0];
+        if (!f) return;
+        wx.getFileSystemManager().readFile({
+          filePath: f.path,
+          encoding: 'utf8',
+          success: (r) => {
+            let json = null;
+            try {
+              json = JSON.parse(r.data);
+            } catch (e) {
+              this.toast('文件不是有效的 JSON');
+              return;
+            }
+            const err = store.loadProjectJson(json);
+            if (err) {
+              this.toast(err);
+              return;
+            }
+            this.toast('已打开钩织工程');
+            this.openWorkspace();
+          },
+          fail: () => this.toast('读取文件失败'),
+        });
+      },
+      fail: () => {},
+    });
   },
 
   onGoImage() {
