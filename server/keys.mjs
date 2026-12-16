@@ -10,6 +10,8 @@ const DATA_DIR = process.env.YQ_DATA_DIR || path.join(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, process.env.YQ_DB_FILE || 'yq.sqlite');
 
 export const SCOPES = ['pindou', 'crochet'];
+/** 小程序端普通用户秘钥默认权限时长：24 小时（自首次在小程序使用起算） */
+export const MP_ACCESS_MS = 24 * 60 * 60 * 1000;
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 /** 默认管理员秘钥；启动时可用环境变量 ADMIN_KEY 覆盖（写入数据库后长期生效） */
 const DEFAULT_ADMIN_KEY = 'yuzhaozheng';
@@ -67,7 +69,8 @@ function openDb() {
       expires_at INTEGER,
       disabled INTEGER NOT NULL DEFAULT 0,
       last_used_at INTEGER,
-      use_count INTEGER NOT NULL DEFAULT 0
+      use_count INTEGER NOT NULL DEFAULT 0,
+      mp_first_used_at INTEGER
     );
     CREATE TABLE IF NOT EXISTS storage (
       owner TEXT NOT NULL,
@@ -77,6 +80,9 @@ function openDb() {
       PRIMARY KEY (owner, namespace)
     );
   `);
+  // 旧库补列：小程序首次使用时间（用于 24 小时默认权限）
+  const keyCols = conn.prepare('PRAGMA table_info(access_keys)').all().map((c) => c.name);
+  if (!keyCols.includes('mp_first_used_at')) conn.exec('ALTER TABLE access_keys ADD COLUMN mp_first_used_at INTEGER');
   db = conn;
   initAdminKey(conn);
   return conn;
@@ -169,6 +175,7 @@ export function verifyKey(raw, opts = {}) {
   openDb();
   const key = normalizeKey(raw);
   if (!key) throw new ApiError(400, '请输入权限秘钥', 'EMPTY');
+  const now = typeof opts.now === 'number' ? opts.now : Date.now();
   // 秘钥比对不区分大小写，管理员秘钥即使配置成小写，输入 YUZHAOZHENG 也能进入
   if (safeEqual(key, normalizeKey(adminKeyCache))) {
     return { role: 'admin', scopes: ['admin'], name: '管理员', keyId: 'admin' };
@@ -176,13 +183,28 @@ export function verifyKey(raw, opts = {}) {
   const row = findByKey(key);
   if (!row) throw new ApiError(401, '秘钥无效，请检查后重新输入', 'INVALID');
   if (row.disabled) throw new ApiError(403, '该秘钥已被管理员停用', 'DISABLED');
-  if (row.expires_at != null && row.expires_at <= Date.now()) {
+  if (row.expires_at != null && row.expires_at <= now) {
     throw new ApiError(403, '该秘钥已过期，请联系管理员续期', 'EXPIRED');
   }
-  if (opts.track !== false) {
-    db.prepare('UPDATE access_keys SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?').run(Date.now(), row.id);
+  // 小程序端：每位普通用户秘钥默认 24 小时权限，自首次在小程序使用起算（Web 端不受此限制）
+  let mpExpiresAt = null;
+  if (opts.mp) {
+    let first = row.mp_first_used_at;
+    if (first == null) {
+      first = now;
+      db.prepare('UPDATE access_keys SET mp_first_used_at = ? WHERE id = ?').run(first, row.id);
+    }
+    mpExpiresAt = first + MP_ACCESS_MS;
+    if (now >= mpExpiresAt) {
+      throw new ApiError(403, '小程序权限已到期（每位用户默认 24 小时），请联系管理员重新获取秘钥', 'MP_EXPIRED');
+    }
   }
-  return { role: 'user', scopes: JSON.parse(row.scopes), name: row.name, keyId: row.id };
+  if (opts.track !== false) {
+    db.prepare('UPDATE access_keys SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?').run(now, row.id);
+  }
+  const result = { role: 'user', scopes: JSON.parse(row.scopes), name: row.name, keyId: row.id };
+  if (mpExpiresAt != null) result.mpExpiresAt = mpExpiresAt;
+  return result;
 }
 
 // ---------- 工作台存档（按秘钥归属隔离） ----------
@@ -251,7 +273,7 @@ export function updateKey(id, patch = {}) {
 export function regenerateKey(id) {
   const conn = openDb();
   requireRecord(id);
-  conn.prepare('UPDATE access_keys SET key = ?, last_used_at = NULL, use_count = 0 WHERE id = ?').run(uniqueKey(), id);
+  conn.prepare('UPDATE access_keys SET key = ?, last_used_at = NULL, use_count = 0, mp_first_used_at = NULL WHERE id = ?').run(uniqueKey(), id);
   return rowToKey(conn.prepare('SELECT * FROM access_keys WHERE id = ?').get(id));
 }
 

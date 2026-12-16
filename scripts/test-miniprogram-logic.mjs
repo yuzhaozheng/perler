@@ -16,6 +16,9 @@ fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ type: 'commonj
 const storage = new Map();
 const archives = new Map();
 let serverOnline = true;
+let mpNow = null;
+const mpFirst = new Map();
+const MP_DAY = 24 * 60 * 60 * 1000;
 const wxCalls = { toast: [], modal: [], navigate: [] };
 global.wx = {
   getStorageSync: (k) => storage.get(k),
@@ -46,11 +49,30 @@ global.wx = {
     const reply = (statusCode, data) => o.success && o.success({ statusCode, data });
     if (url.endsWith('/api/auth/verify') && method === 'POST') {
       const key = (o.data && o.data.key) || '';
-      if (key === 'admin-key') reply(200, { ok: true, role: 'admin', scopes: ['pindou', 'crochet'], name: '管理员' });
-      else if (key === 'both-key') reply(200, { ok: true, role: 'user', scopes: ['pindou', 'crochet'], name: '双权限' });
-      else if (key === 'pindou-key') reply(200, { ok: true, role: 'user', scopes: ['pindou'], name: '拼豆用户' });
-      else if (key === 'crochet-key') reply(200, { ok: true, role: 'user', scopes: ['crochet'], name: '钩织用户' });
-      else reply(401, { ok: false, error: '秘钥无效' });
+      const isMp = !!(o.header && (o.header['X-Client'] === 'mp' || o.header['x-client'] === 'mp'));
+      const roles = {
+        'admin-key': { role: 'admin', scopes: ['pindou', 'crochet'], name: '管理员' },
+        'both-key': { role: 'user', scopes: ['pindou', 'crochet'], name: '双权限' },
+        'pindou-key': { role: 'user', scopes: ['pindou'], name: '拼豆用户' },
+        'crochet-key': { role: 'user', scopes: ['crochet'], name: '钩织用户' },
+      };
+      const who = roles[key];
+      if (!who) {
+        reply(401, { ok: false, error: '秘钥无效' });
+        return;
+      }
+      const payload = Object.assign({ ok: true }, who);
+      if (who.role === 'user' && isMp) {
+        const now = typeof mpNow === 'number' ? mpNow : Date.now();
+        if (!mpFirst.has(key)) mpFirst.set(key, now);
+        const exp = mpFirst.get(key) + MP_DAY;
+        if (now >= exp) {
+          reply(403, { ok: false, error: '小程序权限已到期（每位用户默认 24 小时），请联系管理员重新获取秘钥', code: 'MP_EXPIRED' });
+          return;
+        }
+        payload.mpExpiresAt = exp;
+      }
+      reply(200, payload);
       return;
     }
     const m = url.match(/\/api\/storage\/([^/?]+)$/);
@@ -1402,6 +1424,94 @@ await test('页面冒烟：拼豆首页示例图可直接生成图纸', async ()
   const doc2 = pindouStore.getDoc();
   assert.equal(doc2.name, '橙子切片');
   assert.ok(doc2.cells.some((c) => c === -1), '橙子切片背景应被抠除');
+});
+
+
+// ---------- 小程序 24 小时权限 / 默认入口 / 隐藏钩织 ----------
+
+await test('会话：24 小时权限、到期弹窗、默认打开拼豆并隐藏钩织', async () => {
+  const nav = requireTmp('./utils/nav.js');
+
+  // 双权限用户：后台仍有两项权限，但小程序只显示拼豆并默认直达拼豆首页
+  const both = await session.verifyKey('both-key');
+  assert.equal(both.ok, true);
+  assert.deepEqual(session.sessionWorkbenches(both.session), ['pindou', 'crochet']);
+  assert.deepEqual(session.mpWorkbenches(both.session), ['pindou']);
+  assert.equal(typeof both.session.expiresAt, 'number');
+  assert.ok(both.session.expiresAt > Date.now() + MP_DAY - 10000 && both.session.expiresAt <= Date.now() + MP_DAY + 10000);
+  wxCalls.navigate.length = 0;
+  nav.routeBySession(both.session);
+  assert.deepEqual(wxCalls.navigate[wxCalls.navigate.length - 1], ['reLaunch', '/pages/pindou/home/home']);
+
+  // 管理员：默认同样直达拼豆首页，不设 24 小时限制
+  const admin = await session.verifyKey('admin-key');
+  assert.equal(admin.ok, true);
+  assert.equal(admin.session.expiresAt, null);
+  assert.deepEqual(session.mpWorkbenches(admin.session), ['pindou']);
+  wxCalls.navigate.length = 0;
+  nav.routeBySession(admin.session);
+  assert.deepEqual(wxCalls.navigate[wxCalls.navigate.length - 1], ['reLaunch', '/pages/pindou/home/home']);
+
+  // 只有钩织权限的秘钥：小程序端没有可用工作台，登录页给出明确提示
+  session.clearSession();
+  const gate1 = loadPage('./pages/gate/gate.js');
+  gate1.onLoad();
+  await gate1.doVerify('crochet-key');
+  assert.equal(gate1.data.checking, false);
+  assert.ok(gate1.data.error.includes('未开通小程序可用权限'));
+  assert.equal(session.getSession(), null);
+
+  // 本地会话到期：guard 清掉会话并弹窗提示，确认后回秘钥输入页
+  wx.setStorageSync(session.AUTH_STORAGE_KEY, {
+    key: 'pindou-key',
+    role: 'user',
+    scopes: ['pindou'],
+    name: '拼豆用户',
+    expiresAt: Date.now() - 1000,
+  });
+  wxCalls.modal.length = 0;
+  wxCalls.navigate.length = 0;
+  assert.equal(session.guard(), null);
+  assert.equal(session.getSession(), null, '到期后应清掉本地会话');
+  assert.ok(wxCalls.modal.some((m) => m.title === '权限已到期' && /24 小时/.test(m.content)));
+  assert.deepEqual(wxCalls.navigate[wxCalls.navigate.length - 1], ['reLaunch', '/pages/gate/gate']);
+
+  // 再次打开登录页：检测到已到期的存档会话，直接提示并清空
+  wx.setStorageSync(session.AUTH_STORAGE_KEY, {
+    key: 'pindou-key',
+    role: 'user',
+    scopes: ['pindou'],
+    name: '拼豆用户',
+    expiresAt: Date.now() - 500,
+  });
+  const gate2 = loadPage('./pages/gate/gate.js');
+  gate2.onLoad();
+  assert.ok(gate2.data.error.includes('已到期'));
+  assert.equal(gate2.data.key, '');
+  assert.equal(session.getSession(), null);
+
+  // 服务端 24 小时超时：同一秘钥再次登录会被拒绝（不能靠重新输入重置）
+  mpFirst.clear();
+  const T = 1_800_000_000_000;
+  mpNow = T;
+  session.clearSession();
+  const first = await session.verifyKey('pindou-key');
+  assert.equal(first.ok, true);
+  assert.equal(first.session.expiresAt, T + MP_DAY);
+  mpNow = T + MP_DAY - 1;
+  const stillOk = await session.verifyKey('pindou-key');
+  assert.equal(stillOk.ok, true);
+  assert.equal(stillOk.session.expiresAt, T + MP_DAY);
+  mpNow = T + MP_DAY;
+  const expired = await session.verifyKey('pindou-key');
+  assert.equal(expired.ok, false);
+  assert.equal(expired.code, 'MP_EXPIRED');
+  assert.ok(expired.error.includes('24 小时'));
+  // 重置模拟时钟，恢复一个有效会话供后续使用
+  mpNow = null;
+  mpFirst.clear();
+  const restored = await session.verifyKey('admin-key');
+  assert.equal(restored.ok, true);
 });
 
 fs.rmSync(tmp, { recursive: true, force: true });

@@ -12,6 +12,15 @@ Page({
   onLoad() {
     const saved = session.getSession();
     if (saved && saved.key) {
+      if (session.isExpired(saved)) {
+        session.clearSession();
+        this.setData({
+          key: '',
+          booting: false,
+          error: '当前秘钥已到期：小程序每位用户默认 24 小时使用权限，请联系管理员重新获取秘钥',
+        });
+        return;
+      }
       this.setData({ key: saved.key, booting: true });
       void this.doVerify(saved.key);
     }
@@ -38,10 +47,10 @@ Page({
       this.setData({ checking: false, booting: false, error: res.error || '验证失败' });
       return;
     }
-    const apps = session.sessionWorkbenches(res.session);
+    const apps = session.mpWorkbenches(res.session);
     if (!apps.length) {
       session.clearSession();
-      this.setData({ checking: false, booting: false, error: '这把秘钥还没有开通任何工作台权限，请联系管理员' });
+      this.setData({ checking: false, booting: false, error: '这把秘钥暂未开通小程序可用权限（当前小程序仅开放拼豆图纸工作台）' });
       return;
     }
     nav.routeBySession(res.session);

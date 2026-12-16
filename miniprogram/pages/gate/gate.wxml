@@ -43,11 +43,12 @@
     <view class="gate-tips">
       <text class="tiny faint">· 秘钥由管理员在 Web 管理后台统一下发</text>
       <text class="tiny faint">· 图片只在本机处理，不会上传</text>
+      <text class="tiny faint">· 小程序每位用户默认享有 24 小时使用权限，到期后请联系管理员重新获取秘钥</text>
       <text class="tiny faint">· 作品存档按秘钥隔离，换设备登录也能恢复</text>
     </view>
   </view>
 
   <view class="gate-foot">
-    <text class="tiny faint">玉琦 · 拼豆图纸工作台 / 毛线钩织工作台</text>
+    <text class="tiny faint">玉琦 · 拼豆图纸工作台</text>
   </view>
 </view>

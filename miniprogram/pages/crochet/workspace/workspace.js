@@ -55,11 +55,8 @@ Page({
   },
 
   onLoad() {
-    const sess = session.getSession();
-    if (!sess) {
-      nav.goGate();
-      return;
-    }
+    const sess = session.guard();
+    if (!sess) return;
     store.ensure();
     this.editView = { az: 45, el: 12, zoom: 1 };
     this.practiceView = { az: 45, el: 12, zoom: 1 };
@@ -72,11 +69,8 @@ Page({
   },
 
   onShow() {
-    const sess = session.getSession();
-    if (!sess) {
-      nav.goGate();
-      return;
-    }
+    const sess = session.guard();
+    if (!sess) return;
     store.ensure();
     if (store.state.pendingOpenEdit) {
       store.state.pendingOpenEdit = false;

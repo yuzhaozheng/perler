@@ -14,7 +14,7 @@ function request(opts) {
       data,
       timeout,
       header: Object.assign(
-        { 'Content-Type': 'application/json' },
+        { 'Content-Type': 'application/json', 'X-Client': 'mp' },
         key ? { Authorization: 'Bearer ' + key } : {},
       ),
       success(res) {

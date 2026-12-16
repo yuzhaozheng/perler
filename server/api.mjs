@@ -94,15 +94,21 @@ function requireAdmin(req) {
   throw new ApiError(401, '管理员身份已失效，请重新登录', 'UNAUTHORIZED');
 }
 
+/** 小程序端请求标记：请求头 X-Client: mp 或请求体 client: 'mp' */
+function clientIsMp(req, body) {
+  const header = String(req.headers?.['x-client'] || '').toLowerCase();
+  return header === 'mp' || !!(body && body.client === 'mp');
+}
+
 /** 校验任意有效秘钥（管理员或用户），返回存档归属 owner（用户为 keyId，管理员为 admin） */
 function requireOwner(req) {
   const header = String(req.headers?.authorization || '');
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   try {
-    const who = verifyKey(token, { track: false });
+    const who = verifyKey(token, { track: false, mp: clientIsMp(req) });
     return who.keyId || (who.role === 'admin' ? 'admin' : '');
   } catch (e) {
-    if (e instanceof ApiError && (e.code === 'DISABLED' || e.code === 'EXPIRED')) throw e;
+    if (e instanceof ApiError && (e.code === 'DISABLED' || e.code === 'EXPIRED' || e.code === 'MP_EXPIRED')) throw e;
   }
   throw new ApiError(401, '秘钥已失效，请重新登录', 'UNAUTHORIZED');
 }
@@ -126,7 +132,7 @@ export async function handleApi(req, res) {
       checkThrottle(req);
       const body = await readJson(req);
       try {
-        const result = verifyKey(body.key);
+        const result = verifyKey(body.key, { mp: clientIsMp(req, body) });
         fails.delete(clientIp(req));
         send(res, 200, { ok: true, ...result });
       } catch (e) {

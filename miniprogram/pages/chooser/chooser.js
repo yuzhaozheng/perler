@@ -24,12 +24,9 @@ Page({
   },
 
   onShow() {
-    const sess = session.getSession();
-    if (!sess) {
-      nav.goGate();
-      return;
-    }
-    const apps = session.sessionWorkbenches(sess);
+    const sess = session.guard();
+    if (!sess) return;
+    const apps = session.mpWorkbenches(sess);
     if (!apps.length) {
       nav.goGate();
       return;

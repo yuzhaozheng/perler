@@ -41,14 +41,15 @@ Page({
   },
 
   onShow() {
-    const sess = session.getSession();
-    if (!sess) {
+    const sess = session.guard();
+    if (!sess) return;
+    const apps = session.mpWorkbenches(sess);
+    if (!apps.length) {
       nav.goGate();
       return;
     }
-    const apps = session.sessionWorkbenches(sess);
-    if (apps.length === 1 && apps[0] === 'crochet') {
-      nav.goCrochetHome();
+    if (apps.indexOf('pindou') < 0) {
+      nav.routeBySession(sess);
       return;
     }
     store.restore();

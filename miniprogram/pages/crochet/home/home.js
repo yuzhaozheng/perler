@@ -41,14 +41,13 @@ Page({
   },
 
   onShow() {
-    const sess = session.getSession();
-    if (!sess) {
-      nav.goGate();
-      return;
-    }
-    const apps = session.sessionWorkbenches(sess);
-    if (apps.length === 1 && apps[0] === 'pindou') {
-      nav.goPindouHome();
+    const sess = session.guard();
+    if (!sess) return;
+    const apps = session.mpWorkbenches(sess);
+    if (apps.indexOf('crochet') < 0) {
+      // 小程序当前默认隐藏钩织工作台：直接回到拼豆工作台（或登录页）
+      if (apps.indexOf('pindou') >= 0) nav.goPindouHome();
+      else nav.goGate();
       return;
     }
     store.restore();

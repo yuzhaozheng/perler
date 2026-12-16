@@ -1,5 +1,6 @@
 const E = require('../../../lib/engine.js').pindou;
 const store = require('../../../utils/pindou-store');
+const session = require('../../../utils/session');
 const canvasUtil = require('../../../utils/canvas');
 const { orientPixels, orientedSize } = require('../../../utils/image-utils');
 
@@ -100,7 +101,12 @@ Page({
     generating: false,
   },
 
+  onShow() {
+    session.guard();
+  },
+
   onLoad(query) {
+    if (!session.guard()) return;
     const list = E.listPalettes();
     const palettes = list.map((p) => ({ id: p.id, label: E.paletteLabel(p) }));
     let src = query.src ? decodeURIComponent(query.src) : '';

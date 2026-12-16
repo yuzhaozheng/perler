@@ -76,6 +76,43 @@ describe('权限秘钥存储', () => {
     expect(keys.verifyKey(next.key).role).toBe('user');
   });
 
+
+  it('小程序端用户秘钥默认 24 小时权限，到期拒绝；重新生成后重新计时', () => {
+    const T = 1_800_000_000_000;
+    const rec = keys.createKey({ name: '小程序用户', scopes: ['pindou', 'crochet'] });
+    // Web 端校验不带 mp 标记，不受 24 小时限制
+    expect(keys.verifyKey(rec.key, { now: T }).role).toBe('user');
+    expect(keys.verifyKey(rec.key, { now: T }).mpExpiresAt).toBeUndefined();
+    // 小程序首次使用开始计 24 小时
+    const first = keys.verifyKey(rec.key, { mp: true, now: T });
+    expect(first.mpExpiresAt).toBe(T + keys.MP_ACCESS_MS);
+    expect(first.scopes).toEqual(['pindou', 'crochet']);
+    // 有效期内再次校验返回相同的到期时间
+    expect(keys.verifyKey(rec.key, { mp: true, now: T + 1000 }).mpExpiresAt).toBe(T + keys.MP_ACCESS_MS);
+    expect(keys.verifyKey(rec.key, { mp: true, now: T + keys.MP_ACCESS_MS - 1 }).mpExpiresAt).toBe(T + keys.MP_ACCESS_MS);
+    // 到期后被拒绝，错误码 MP_EXPIRED
+    let caught = null;
+    try {
+      keys.verifyKey(rec.key, { mp: true, now: T + keys.MP_ACCESS_MS });
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeTruthy();
+    expect(caught.code).toBe('MP_EXPIRED');
+    expect(caught.message).toMatch(/24 小时/);
+    // 存档同步等后台请求同样受小程序 24 小时限制
+    expect(() => keys.verifyKey(rec.key, { mp: true, track: false, now: T + keys.MP_ACCESS_MS + 5 })).toThrowError(/到期/);
+    // Web 端仍可正常进入
+    expect(keys.verifyKey(rec.key, { now: T + keys.MP_ACCESS_MS + 5000 }).role).toBe('user');
+    // 管理员秘钥不受小程序 24 小时限制
+    const admin = keys.verifyKey('yuzhaozheng', { mp: true, now: T + 99 * keys.MP_ACCESS_MS });
+    expect(admin.role).toBe('admin');
+    expect(admin.mpExpiresAt).toBeUndefined();
+    // 重新生成秘钥会重置小程序 24 小时计时
+    const next = keys.regenerateKey(rec.id);
+    const renewedAt = T + keys.MP_ACCESS_MS + 10000;
+    expect(keys.verifyKey(next.key, { mp: true, now: renewedAt }).mpExpiresAt).toBe(renewedAt + keys.MP_ACCESS_MS);
+  });
   it('删除后秘钥失效且列表不再包含', () => {
     const rec = keys.createKey({ name: '待删', scopes: ['pindou'] });
     keys.deleteKey(rec.id);

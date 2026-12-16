@@ -4,5 +4,7 @@
 // - 正式发布：改成已备案、已配置到小程序后台「开发管理 → 服务器域名 → request 合法域名」的 HTTPS 地址。
 module.exports = {
   API_BASE: 'http://127.0.0.1:8787',
+  // 小程序当前只开放拼豆工作台；改为 true 可恢复毛线钩织工作台入口（页面代码已保留）
+  ENABLE_CROCHET: false,
   REQUEST_TIMEOUT: 10000,
 };

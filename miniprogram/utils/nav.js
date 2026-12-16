@@ -7,7 +7,7 @@ const HOME = {
 
 /** 按会话权限进入对应页面（单工作台直接进首页，双工作台进选择页） */
 function routeBySession(sess) {
-  const apps = session.sessionWorkbenches(sess);
+  const apps = session.mpWorkbenches(sess);
   if (!apps.length) {
     wx.reLaunch({ url: '/pages/gate/gate' });
     return;

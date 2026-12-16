@@ -41,10 +41,7 @@ Page({
   },
 
   onLoad() {
-    if (!session.getSession()) {
-      nav.goGate();
-      return;
-    }
+    session.guard();
   },
 
   onReady() {

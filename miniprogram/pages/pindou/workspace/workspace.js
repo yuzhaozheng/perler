@@ -3,6 +3,7 @@ const store = require('../../../utils/pindou-store');
 const render = require('../../../utils/pindou-render');
 const canvasUtil = require('../../../utils/canvas');
 const files = require('../../../utils/files');
+const session = require('../../../utils/session');
 
 const TOOLS = [
   { id: 'pencil', label: '铅笔', glyph: '✎' },
@@ -95,6 +96,7 @@ Page({
   },
 
   onShow() {
+    if (!session.guard()) return;
     if (!this.canvasReady) return;
     this.invalidate();
     this.syncUI();
