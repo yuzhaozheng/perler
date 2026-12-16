@@ -23,7 +23,9 @@ export function isWorkbenchScope(s: string): s is WorkbenchScope {
 }
 
 export function sessionWorkbenches(session: AuthSession | null): WorkbenchScope[] {
-  if (!session || session.role !== 'user') return [];
+  if (!session) return [];
+  // 管理员秘钥拥有两个工作台的进入权限，方便从后台直接查看效果
+  if (session.role === 'admin') return ['pindou', 'crochet'];
   return session.scopes.filter(isWorkbenchScope);
 }
 
@@ -121,7 +123,7 @@ export const useAuth = create<AuthState>((set) => ({
       storeKey(key);
     } else {
       clearStoredKey();
-      set({ status: 'locked', session: null, activeApp: null, error: '' });
+      set({ status: 'locked', session: null, activeApp: null, error: r.error || '' });
     }
   },
 
@@ -137,15 +139,16 @@ export const useAuth = create<AuthState>((set) => ({
       set({ error: r.error });
       return false;
     }
-    const session: AuthSession = { key, role: r.role, scopes: r.scopes, name: r.name };
     storeKey(key);
-    set({ status: 'authed', session, activeApp: defaultActiveApp(session), error: '' });
+    // 整页刷新：清空上一个秘钥留在内存里的画布/工程状态，并按新秘钥重新加载专属存档
+    window.location.reload();
     return true;
   },
 
   logout: () => {
     clearStoredKey();
-    set({ status: 'locked', session: null, activeApp: null, error: '' });
+    // 整页刷新：确保下一个秘钥登录时不会继承当前内存里的作品
+    window.location.reload();
   },
 
   setActiveApp: (app) => set({ activeApp: app }),

@@ -69,6 +69,13 @@ function openDb() {
       last_used_at INTEGER,
       use_count INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS storage (
+      owner TEXT NOT NULL,
+      namespace TEXT NOT NULL,
+      value TEXT NOT NULL,
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (owner, namespace)
+    );
   `);
   db = conn;
   initAdminKey(conn);
@@ -157,14 +164,14 @@ function uniqueKey() {
   throw new ApiError(500, '生成秘钥失败，请重试');
 }
 
-/** 校验入口秘钥：返回角色与可用工作台 */
-export function verifyKey(raw) {
+/** 校验入口秘钥：返回角色与可用工作台；track=false 时不计入使用次数（用于存档同步等后台请求） */
+export function verifyKey(raw, opts = {}) {
   openDb();
   const key = normalizeKey(raw);
   if (!key) throw new ApiError(400, '请输入权限秘钥', 'EMPTY');
   // 秘钥比对不区分大小写，管理员秘钥即使配置成小写，输入 YUZHAOZHENG 也能进入
   if (safeEqual(key, normalizeKey(adminKeyCache))) {
-    return { role: 'admin', scopes: ['admin'], name: '管理员' };
+    return { role: 'admin', scopes: ['admin'], name: '管理员', keyId: 'admin' };
   }
   const row = findByKey(key);
   if (!row) throw new ApiError(401, '秘钥无效，请检查后重新输入', 'INVALID');
@@ -172,8 +179,31 @@ export function verifyKey(raw) {
   if (row.expires_at != null && row.expires_at <= Date.now()) {
     throw new ApiError(403, '该秘钥已过期，请联系管理员续期', 'EXPIRED');
   }
-  db.prepare('UPDATE access_keys SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?').run(Date.now(), row.id);
+  if (opts.track !== false) {
+    db.prepare('UPDATE access_keys SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?').run(Date.now(), row.id);
+  }
   return { role: 'user', scopes: JSON.parse(row.scopes), name: row.name, keyId: row.id };
+}
+
+// ---------- 工作台存档（按秘钥归属隔离） ----------
+export function getArchive(owner, namespace) {
+  const row = openDb().prepare('SELECT value, updated_at FROM storage WHERE owner = ? AND namespace = ?').get(owner, namespace);
+  if (!row) return null;
+  try {
+    return { data: JSON.parse(row.value), updatedAt: row.updated_at };
+  } catch {
+    return null;
+  }
+}
+
+export function putArchive(owner, namespace, data) {
+  const now = Date.now();
+  openDb()
+    .prepare(
+      'INSERT INTO storage (owner, namespace, value, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(owner, namespace) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at',
+    )
+    .run(owner, namespace, JSON.stringify(data), now);
+  return { updatedAt: now };
 }
 
 export function listKeys() {

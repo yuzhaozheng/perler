@@ -7,6 +7,7 @@ import Chooser from './auth/Chooser';
 import AdminApp from './admin/AdminApp';
 import { sessionWorkbenches, useAuth } from './auth/store';
 import { useApp } from './store/app';
+import { useCrochet } from './crochet/store/crochet';
 import './crochet/styles/crochet.css';
 
 const CrochetApp = lazy(() => import('./crochet/components/CrochetApp'));
@@ -19,6 +20,12 @@ export default function App() {
   const activeApp = useAuth((s) => s.activeApp);
   const restoreAuth = useAuth((s) => s.restore);
 
+  const authed = authStatus === 'authed' && !!session;
+  const apps = authed && session ? sessionWorkbenches(session) : [];
+  const isAdmin = authed && session?.role === 'admin';
+  // 管理员默认停在管理后台；从后台点进工作台后 target 变成具体工作台
+  const target = apps.length === 1 ? apps[0] : activeApp;
+
   useEffect(() => {
     restore();
   }, [restore]);
@@ -26,6 +33,13 @@ export default function App() {
   useEffect(() => {
     void restoreAuth();
   }, [restoreAuth]);
+
+  // 进入工作台时从 SQLite 拉取当前秘钥的存档（本地缓存为空或较旧时应用）
+  useEffect(() => {
+    if (!authed) return;
+    if (target === 'pindou') void useApp.getState().hydrateFromServer();
+    else if (target === 'crochet') void useCrochet.getState().hydrateFromServer();
+  }, [authed, session, target]);
 
   if (authStatus === 'checking') {
     return (
@@ -37,14 +51,9 @@ export default function App() {
   }
 
   if (authStatus !== 'authed' || !session) return <Gate />;
+  if (!isAdmin && !apps.length) return <Gate />;
 
-  if (session.role === 'admin') return <AdminApp />;
-
-  const apps = sessionWorkbenches(session);
-  if (!apps.length) return <Gate />;
-
-  const target = apps.length === 1 ? apps[0] : activeApp;
-  if (!target) return <Chooser />;
+  if (!target) return isAdmin ? <AdminApp /> : <Chooser />;
 
   if (target === 'crochet') {
     return (

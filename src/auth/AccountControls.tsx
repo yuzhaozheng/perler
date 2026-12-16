@@ -9,12 +9,14 @@ export function resetWorkbenches() {
   useCrochet.setState({ screen: 'home' });
 }
 
-/** 工作台顶部的账号区：拥有双权限时可切换工作台，并可退出当前秘钥 */
+/** 工作台顶部的账号区：双权限时可切换工作台，管理员可返回后台，并可退出当前秘钥 */
 export default function AccountControls({ variant }: { variant: 'pindou' | 'crochet' }) {
   const session = useAuth((s) => s.session);
   const setActiveApp = useAuth((s) => s.setActiveApp);
+  const clearActiveApp = useAuth((s) => s.clearActiveApp);
   const logout = useAuth((s) => s.logout);
   const apps = sessionWorkbenches(session);
+  const isAdmin = session?.role === 'admin';
   const canSwitch = apps.length > 1;
   const other = apps.find((a) => (variant === 'crochet' ? a !== 'crochet' : a !== 'pindou'));
 
@@ -22,6 +24,11 @@ export default function AccountControls({ variant }: { variant: 'pindou' | 'croc
     if (!other) return;
     resetWorkbenches();
     setActiveApp(other);
+  };
+
+  const backToAdmin = () => {
+    resetWorkbenches();
+    clearActiveApp();
   };
 
   const doLogout = () => {
@@ -36,9 +43,19 @@ export default function AccountControls({ variant }: { variant: 'pindou' | 'croc
           {session.name}
         </span>
       )}
-      {canSwitch && other && (
+      {isAdmin && (
+        <button className="auth-account-btn" onClick={backToAdmin} title="返回权限管理后台">
+          <Icon name="shield" size={14} /> 管理后台
+        </button>
+      )}
+      {canSwitch && other && !isAdmin && (
         <button className="auth-account-btn" onClick={switchWorkbench} title={`切换到${SCOPE_INFO[other].label}`}>
           <Icon name="refresh" size={14} /> 切换工作台
+        </button>
+      )}
+      {isAdmin && other && (
+        <button className="auth-account-btn" onClick={switchWorkbench} title={`切换到${SCOPE_INFO[other].label}`}>
+          <Icon name="refresh" size={14} /> {SCOPE_INFO[other].short}工作台
         </button>
       )}
       <button className="auth-account-btn" onClick={doLogout} title="退出当前秘钥">

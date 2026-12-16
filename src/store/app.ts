@@ -21,6 +21,7 @@ import {
 } from '../engine/pattern';
 import { getPalette, type Palette } from '../engine/palette';
 import { DEFAULT_SHEET_OPTIONS, type SheetOptions } from '../engine/export';
+import { loadServerArchive, pushArchiveNow, readLocalCache, saveArchive, writeLocalCache } from '../auth/storage';
 
 export type Tool = 'pencil' | 'eraser' | 'bucket' | 'picker' | 'line' | 'rect' | 'select' | 'bgpick';
 
@@ -162,9 +163,29 @@ export interface AppActions {
   loadProjectJson: (json: unknown) => string | null;
   persist: () => void;
   restore: () => boolean;
+  /** 从服务端 SQLite 拉取当前秘钥的存档（本地较旧或本地为空时应用） */
+  hydrateFromServer: () => Promise<boolean>;
 }
 
 const STORAGE_KEY = 'douge.pindou.autosave.v1';
+
+interface PindouArchive {
+  doc?: unknown;
+  view?: Partial<ViewState>;
+  sheet?: Partial<SheetOptions>;
+  savedAt?: number;
+}
+
+function parsePindouArchive(data: PindouArchive | null): { doc: PatternDoc; view: ViewState; sheet: SheetOptions } | null {
+  if (!data || !data.doc) return null;
+  const { doc, error } = deserializeDoc(data.doc);
+  if (error) return null;
+  return {
+    doc,
+    view: { ...DEFAULT_VIEW, ...(data.view ?? {}) },
+    sheet: { ...DEFAULT_SHEET_OPTIONS, ...(data.sheet ?? {}) },
+  };
+}
 function snapshot(doc: PatternDoc): HistoryEntry {
   return { cells: doc.cells.slice(), cols: doc.cols, rows: doc.rows };
 }
@@ -851,7 +872,7 @@ export const useApp = create<AppState & AppActions>((set, get) => {
           sheet: state.sheet,
           savedAt: Date.now(),
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        saveArchive(STORAGE_KEY, data);
       } catch {
         // 存储空间不足等情况：静默忽略，不打断使用
       }
@@ -859,19 +880,30 @@ export const useApp = create<AppState & AppActions>((set, get) => {
 
     restore: () => {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return false;
-        const data = JSON.parse(raw) as { doc?: unknown; view?: Partial<ViewState>; sheet?: Partial<SheetOptions> };
-        if (!data.doc) return false;
-        const { doc, error } = deserializeDoc(data.doc);
-        if (error) return false;
-        set({
-          doc,
-          view: { ...DEFAULT_VIEW, ...(data.view ?? {}) },
-          sheet: { ...DEFAULT_SHEET_OPTIONS, ...(data.sheet ?? {}) },
-          hasSaved: true,
-        });
+        const parsed = parsePindouArchive(readLocalCache(STORAGE_KEY) as PindouArchive | null);
+        if (!parsed) return false;
+        set({ ...parsed, hasSaved: true });
         return true;
+      } catch {
+        return false;
+      }
+    },
+
+    hydrateFromServer: async () => {
+      try {
+        const local = readLocalCache(STORAGE_KEY) as PindouArchive | null;
+        const server = (await loadServerArchive(STORAGE_KEY)) as PindouArchive | null;
+        const localAt = Number(local?.savedAt) || 0;
+        const serverAt = Number(server?.savedAt) || 0;
+        if (server && serverAt > localAt) {
+          const parsed = parsePindouArchive(server);
+          if (!parsed) return false;
+          writeLocalCache(STORAGE_KEY, server);
+          set({ ...parsed, hasSaved: true });
+          return true;
+        }
+        if (local && localAt > serverAt) pushArchiveNow(STORAGE_KEY, local);
+        return false;
       } catch {
         return false;
       }

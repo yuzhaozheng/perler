@@ -83,4 +83,27 @@ describe('权限秘钥存储', () => {
     expect(keys.listKeys().some((k) => k.id === rec.id)).toBe(false);
     expect(() => keys.deleteKey(rec.id)).toThrowError(/不存在/);
   });
+
+  it('工作台存档按秘钥归属隔离，互不可见', () => {
+    const a = keys.createKey({ name: '存档 A', scopes: ['pindou'] });
+    const b = keys.createKey({ name: '存档 B', scopes: ['pindou'] });
+    expect(keys.getArchive(a.id, 'douge.pindou.autosave.v1')).toBeNull();
+    keys.putArchive(a.id, 'douge.pindou.autosave.v1', { doc: 'A的作品', savedAt: 1 });
+    expect(keys.getArchive(a.id, 'douge.pindou.autosave.v1').data).toEqual({ doc: 'A的作品', savedAt: 1 });
+    expect(keys.getArchive(b.id, 'douge.pindou.autosave.v1')).toBeNull();
+    expect(keys.getArchive('admin', 'douge.pindou.autosave.v1')).toBeNull();
+    // 同 owner 覆盖更新
+    keys.putArchive(a.id, 'douge.pindou.autosave.v1', { doc: 'A的新作品', savedAt: 2 });
+    expect(keys.getArchive(a.id, 'douge.pindou.autosave.v1').data).toEqual({ doc: 'A的新作品', savedAt: 2 });
+    // 不同命名空间（拼豆 / 钩织）互不覆盖
+    keys.putArchive(a.id, 'yuzaki-crochet-v1', { doc: 'A的钩织' });
+    expect(keys.getArchive(a.id, 'douge.pindou.autosave.v1').data.doc).toBe('A的新作品');
+  });
+
+  it('存档同步请求（track=false）不增加秘钥使用次数', () => {
+    const rec = keys.createKey({ name: '同步计数', scopes: ['pindou'] });
+    const who = keys.verifyKey(rec.key, { track: false });
+    expect(who.keyId).toBe(rec.id);
+    expect(keys.listKeys().find((k) => k.id === rec.id).useCount).toBe(0);
+  });
 });

@@ -31,6 +31,7 @@ function todayStr() {
 export default function AdminApp() {
   const session = useAuth((s) => s.session);
   const logout = useAuth((s) => s.logout);
+  const setActiveApp = useAuth((s) => s.setActiveApp);
   const adminKey = session?.key ?? '';
 
   const [keys, setKeys] = useState<AccessKey[]>([]);
@@ -67,6 +68,11 @@ export default function AdminApp() {
   const handleLogout = () => {
     resetWorkbenches();
     logout();
+  };
+
+  const enterWorkbench = (app: WorkbenchScope) => {
+    resetWorkbenches();
+    setActiveApp(app);
   };
 
   const handleError = useCallback(
@@ -244,6 +250,12 @@ export default function AdminApp() {
             <span className="adm-admin-chip">
               <Icon name="shield" size={15} /> 管理员 · {session?.name || '管理员'}
             </span>
+            <button className="adm-btn adm-btn-ghost adm-btn-sm" onClick={() => enterWorkbench('pindou')}>
+              <Icon name="grid" size={14} /> 拼豆工作台
+            </button>
+            <button className="adm-btn adm-btn-ghost adm-btn-sm" onClick={() => enterWorkbench('crochet')}>
+              <Icon name="sparkle" size={14} /> 钩织工作台
+            </button>
             <button className="adm-btn adm-btn-ghost adm-btn-sm" onClick={handleLogout}>
               <Icon name="logout" size={14} /> 退出登录
             </button>
@@ -255,7 +267,7 @@ export default function AdminApp() {
         <section className="adm-hero">
           <div>
             <h1>权限秘钥管理</h1>
-            <p>给每位使用者下发一把秘钥，秘钥里写明了能打开哪个工作台。使用者输入秘钥后直接进入对应工作台，不需要再看到入口选择。</p>
+            <p>给每位使用者下发一把秘钥，秘钥里写明了能打开哪个工作台。使用者输入秘钥后直接进入对应工作台，不需要再看到入口选择。右上角可以直接进入两个工作台预览，进入后在工作台右上角可以返回管理后台。</p>
           </div>
           <div className="adm-stats">
             <div className="adm-stat">

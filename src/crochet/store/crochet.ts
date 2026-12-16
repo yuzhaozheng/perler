@@ -16,6 +16,7 @@ import type { Diagnostic } from '../engine/parser';
 import { expandSteps, type PracticeStep } from '../engine/steps';
 import { CROCHET_SAMPLES } from '../engine/samples';
 import type { Attach } from '../engine/attach';
+import { loadServerArchive, pushArchiveNow, readLocalCache, saveArchive, writeLocalCache } from '../../auth/storage';
 
 export type CrochetScreen = 'home' | 'edit' | 'practice';
 
@@ -114,10 +115,36 @@ export interface CrochetState {
   dismissToast: (id: number) => void;
   persist: () => void;
   restore: () => boolean;
+  /** 从服务端 SQLite 拉取当前秘钥的存档（本地较旧或本地为空时应用） */
+  hydrateFromServer: () => Promise<boolean>;
   saveProjectFile: () => string;
 }
 
 const STORAGE_KEY = 'yuzaki-crochet-v1';
+
+interface CrochetArchive {
+  doc?: unknown;
+  partIndex?: number;
+  round?: number;
+  stepIndex?: number;
+  seenStitches?: string[];
+  savedAt?: number;
+}
+
+function parseCrochetArchive(
+  data: CrochetArchive | null,
+): { doc: CrochetDoc; partIndex: number; round: number; stepIndex: number; seenStitches: string[] } | null {
+  if (!data || !data.doc) return null;
+  const { doc, error } = deserializeCrochetDoc(data.doc);
+  if (error || !doc) return null;
+  return {
+    doc,
+    partIndex: Math.max(0, Math.min(data.partIndex ?? 0, doc.parts.length - 1)),
+    round: data.round ?? 1,
+    stepIndex: data.stepIndex ?? 0,
+    seenStitches: Array.isArray(data.seenStitches) ? data.seenStitches : [],
+  };
+}
 let toastSeq = 1;
 
 function freshDoc(): CrochetDoc {
@@ -318,29 +345,36 @@ export const useCrochet = create<CrochetState>((set, get) => ({
         seenStitches: s.seenStitches,
         savedAt: Date.now(),
       };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      saveArchive(STORAGE_KEY, data);
     } catch {
       // 忽略存储失败
     }
   },
   restore: () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return false;
-      const data = JSON.parse(raw) as { doc?: unknown; partIndex?: number; round?: number; stepIndex?: number; seenStitches?: string[] };
-      if (!data.doc) return false;
-      const { doc, error } = deserializeCrochetDoc(data.doc);
-      if (error || !doc) return false;
-      set({
-        doc,
-        partIndex: Math.max(0, Math.min(data.partIndex ?? 0, doc.parts.length - 1)),
-        round: data.round ?? 1,
-        stepIndex: data.stepIndex ?? 0,
-        seenStitches: Array.isArray(data.seenStitches) ? data.seenStitches : [],
-        hasSaved: true,
-        savedTitle: doc.title,
-      });
+      const parsed = parseCrochetArchive(readLocalCache(STORAGE_KEY) as CrochetArchive | null);
+      if (!parsed) return false;
+      set({ ...parsed, hasSaved: true, savedTitle: parsed.doc.title });
       return true;
+    } catch {
+      return false;
+    }
+  },
+  hydrateFromServer: async () => {
+    try {
+      const local = readLocalCache(STORAGE_KEY) as CrochetArchive | null;
+      const server = (await loadServerArchive(STORAGE_KEY)) as CrochetArchive | null;
+      const localAt = Number(local?.savedAt) || 0;
+      const serverAt = Number(server?.savedAt) || 0;
+      if (server && serverAt > localAt) {
+        const parsed = parseCrochetArchive(server);
+        if (!parsed) return false;
+        writeLocalCache(STORAGE_KEY, server);
+        set({ ...parsed, hasSaved: true, savedTitle: parsed.doc.title });
+        return true;
+      }
+      if (local && localAt > serverAt) pushArchiveNow(STORAGE_KEY, local);
+      return false;
     } catch {
       return false;
     }

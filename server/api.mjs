@@ -5,7 +5,9 @@ import {
   createKey,
   deleteKey,
   getAdminKey,
+  getArchive,
   listKeys,
+  putArchive,
   regenerateKey,
   updateKey,
   verifyKey,
@@ -14,6 +16,7 @@ import {
 export { getAdminKey, announceAdminKey };
 
 const MAX_BODY = 16 * 1024;
+const MAX_ARCHIVE_BODY = 2 * 1024 * 1024;
 const FAIL_WINDOW_MS = 5 * 60 * 1000;
 const MAX_FAILS = 20;
 
@@ -44,14 +47,14 @@ function noteFail(req) {
   else entry.count += 1;
 }
 
-function readJson(req) {
+function readJson(req, limit = MAX_BODY) {
   return new Promise((resolve, reject) => {
     let size = 0;
     /** @type {Buffer[]} */
     const chunks = [];
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) {
+      if (size > limit) {
         reject(new ApiError(413, '请求内容过大'));
         req.destroy();
       } else {
@@ -91,6 +94,19 @@ function requireAdmin(req) {
   throw new ApiError(401, '管理员身份已失效，请重新登录', 'UNAUTHORIZED');
 }
 
+/** 校验任意有效秘钥（管理员或用户），返回存档归属 owner（用户为 keyId，管理员为 admin） */
+function requireOwner(req) {
+  const header = String(req.headers?.authorization || '');
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  try {
+    const who = verifyKey(token, { track: false });
+    return who.keyId || (who.role === 'admin' ? 'admin' : '');
+  } catch (e) {
+    if (e instanceof ApiError && (e.code === 'DISABLED' || e.code === 'EXPIRED')) throw e;
+  }
+  throw new ApiError(401, '秘钥已失效，请重新登录', 'UNAUTHORIZED');
+}
+
 /**
  * 处理 /api/* 请求。返回 true 表示已处理并写回响应。
  */
@@ -118,6 +134,24 @@ export async function handleApi(req, res) {
         throw e;
       }
       return true;
+    }
+
+    const storageMatch = pathname.match(/^\/api\/storage\/([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/);
+    if (storageMatch) {
+      const owner = requireOwner(req);
+      const namespace = storageMatch[1];
+      if (method === 'GET') {
+        const row = getArchive(owner, namespace);
+        send(res, 200, { ok: true, data: row ? row.data : null, updatedAt: row ? row.updatedAt : null });
+        return true;
+      }
+      if (method === 'PUT') {
+        const body = await readJson(req, MAX_ARCHIVE_BODY);
+        if (!('data' in body)) throw new ApiError(400, '缺少存档数据', 'BAD_REQUEST');
+        const r = putArchive(owner, namespace, body.data);
+        send(res, 200, { ok: true, updatedAt: r.updatedAt });
+        return true;
+      }
     }
 
     if (pathname === '/api/admin/keys') {
