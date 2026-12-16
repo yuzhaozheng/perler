@@ -1889,42 +1889,6 @@
   z-index: 90;
 }
 
-/* ---------- 首页入口卡片（拼豆首页里） ---------- */
-.crochet-entry {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-top: 34px;
-  background: linear-gradient(120deg, #fff7e2 0%, #fff0cf 60%, #fde6bd 100%);
-  border: 1.5px solid #ecd3a0;
-  border-radius: 22px;
-  padding: 22px 26px;
-}
-.crochet-entry-kicker {
-  display: inline-block;
-  font-size: 12px;
-  font-weight: 700;
-  color: #8a5a00;
-  background: rgba(255, 255, 255, 0.7);
-  border-radius: 999px;
-  padding: 2px 10px;
-  margin-bottom: 6px;
-}
-.crochet-entry h2 {
-  font-family: 'ZCOOL KuaiLe', sans-serif;
-  font-weight: 400;
-  font-size: 24px;
-  margin-bottom: 6px;
-}
-.crochet-entry p {
-  color: #5c4525;
-  font-size: 13.5px;
-  line-height: 1.75;
-  max-width: 560px;
-}
-
 /* ---------- 响应式 ---------- */
 @media (max-width: 1240px) {
   .cr-edit-grid {

@@ -3,6 +3,7 @@ import { useCrochet } from '../store/crochet';
 import { CROCHET_SAMPLES } from '../engine/samples';
 import { Icon } from '../../components/Icon';
 import ImageImportDialog from './ImageImportDialog';
+import AccountControls from '../../auth/AccountControls';
 
 /** 钩织工作台首页：示例作品梯度（杯垫→小球→小鸭→奶娃）+ 新建 / 打开工程 */
 export default function CrochetHome() {
@@ -10,7 +11,6 @@ export default function CrochetHome() {
   const newBlank = useCrochet((s) => s.newBlank);
   const loadProjectJson = useCrochet((s) => s.loadProjectJson);
   const restore = useCrochet((s) => s.restore);
-  const goHome = useCrochet((s) => s.goHome);
   const toast = useCrochet((s) => s.toast);
   const hasSaved = useCrochet((s) => s.hasSaved);
   const savedTitle = useCrochet((s) => s.savedTitle);
@@ -39,15 +39,15 @@ export default function CrochetHome() {
     <div className="cr-home">
       <header className="cr-home-top">
         <div className="cr-brand">
-          <button className="cr-home-btn" onClick={goHome} title="回到玉琦首页">
-            <Icon name="arrowLeft" size={16} />
-          </button>
           <span className="cr-brand-yarn" aria-hidden="true" />
           <span className="cr-brand-name">玉琦 · 毛线钩织工作台</span>
         </div>
-        <span className="cr-home-chip">
-          <Icon name="droplet" size={14} /> 全部在本地运行，不上传
-        </span>
+        <div className="cr-home-right">
+          <span className="cr-home-chip">
+            <Icon name="droplet" size={14} /> 全部在本地运行，不上传
+          </span>
+          <AccountControls variant="crochet" />
+        </div>
       </header>
 
       <main className="cr-home-main">

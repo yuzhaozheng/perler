@@ -68,7 +68,7 @@ export interface Toast {
 
 export interface AppState {
   // 页面
-  screen: 'home' | 'workspace' | 'crochet';
+  screen: 'home' | 'workspace';
   // 文档
   doc: PatternDoc;
   past: HistoryEntry[];
@@ -101,7 +101,6 @@ export interface AppState {
 export interface AppActions {
   goHome: () => void;
   enterWorkspace: () => void;
-  enterCrochet: () => void;
   newBlank: (cols: number, rows: number, paletteId?: string) => void;
   loadDoc: (doc: PatternDoc) => void;
   setDocName: (name: string) => void;
@@ -254,7 +253,6 @@ export const useApp = create<AppState & AppActions>((set, get) => {
       set({ screen: 'home' });
     },
     enterWorkspace: () => set({ screen: 'workspace' }),
-    enterCrochet: () => set({ screen: 'crochet' }),
 
     newBlank: (cols, rows, paletteId = 'mard') => {
       const c = Math.max(MIN_DIM, Math.min(MAX_DIM, Math.round(cols)));

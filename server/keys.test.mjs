@@ -1,0 +1,86 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+let keys;
+
+beforeAll(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'yq-keys-test-'));
+  process.env.YQ_DATA_DIR = dir;
+  delete process.env.ADMIN_KEY;
+  keys = await import('./keys.mjs');
+});
+
+afterAll(() => {
+  delete process.env.YQ_DATA_DIR;
+});
+
+describe('权限秘钥存储', () => {
+  it('默认管理员秘钥为 yuzhaozheng，大小写不敏感', () => {
+    expect(keys.getAdminKey()).toBe('yuzhaozheng');
+    // 注意：vite.config.ts 会在测试启动时先加载一次模块，可能已写入过默认数据；
+    // 这里以配置值不区分大小写校验为准
+    const who = keys.verifyKey('yuzhaozheng');
+    expect(who).toMatchObject({ role: 'admin', scopes: ['admin'] });
+    expect(keys.verifyKey('YUZHAOZHENG').role).toBe('admin');
+  });
+
+  it('无效或空秘钥给出明确错误', () => {
+    expect(() => keys.verifyKey('')).toThrowError(/请输入/);
+    expect(() => keys.verifyKey('YQ-AAAA-BBBB-CCCC')).toThrowError(/秘钥无效/);
+  });
+
+  it('创建后按权限范围校验，并记录使用次数', () => {
+    const rec = keys.createKey({ name: '小王', scopes: ['pindou'] });
+    expect(rec.key).toMatch(/^YQ-[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(rec.status).toBe('active');
+    expect(rec.scopes).toEqual(['pindou']);
+
+    const who = keys.verifyKey(rec.key);
+    expect(who).toMatchObject({ role: 'user', scopes: ['pindou'], name: '小王' });
+
+    const listed = keys.listKeys().find((k) => k.id === rec.id);
+    expect(listed.useCount).toBe(1);
+    expect(listed.lastUsedAt).toBeGreaterThan(0);
+  });
+
+  it('至少需要一项权限，重复权限自动去重', () => {
+    expect(() => keys.createKey({ name: '空权限', scopes: [] })).toThrowError(/至少选择/);
+    expect(() => keys.createKey({ name: '乱填', scopes: ['nope'] })).toThrowError(/至少选择/);
+    const rec = keys.createKey({ name: '双修', scopes: ['pindou', 'crochet', 'pindou'] });
+    expect(rec.scopes).toEqual(['pindou', 'crochet']);
+  });
+
+  it('停用后拒绝，启用后恢复', () => {
+    const rec = keys.createKey({ name: '临时', scopes: ['crochet'] });
+    keys.updateKey(rec.id, { disabled: true });
+    expect(() => keys.verifyKey(rec.key)).toThrowError(/停用/);
+    keys.updateKey(rec.id, { disabled: false });
+    expect(keys.verifyKey(rec.key).scopes).toEqual(['crochet']);
+  });
+
+  it('过期的秘钥被拒绝，过期的有效期不允许设置', async () => {
+    const rec = keys.createKey({ name: '快过期', scopes: ['pindou'], expiresAt: Date.now() + 5 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(() => keys.verifyKey(rec.key)).toThrowError(/过期/);
+    expect(keys.listKeys().find((k) => k.id === rec.id).status).toBe('expired');
+    expect(() => keys.updateKey(rec.id, { expiresAt: Date.now() - 1000 })).toThrowError(/晚于当前时间/);
+  });
+
+  it('重新生成会作废旧秘钥', () => {
+    const rec = keys.createKey({ name: '重置', scopes: ['pindou'] });
+    const next = keys.regenerateKey(rec.id);
+    expect(next.key).not.toBe(rec.key);
+    expect(() => keys.verifyKey(rec.key)).toThrowError(/秘钥无效/);
+    expect(keys.verifyKey(next.key).role).toBe('user');
+  });
+
+  it('删除后秘钥失效且列表不再包含', () => {
+    const rec = keys.createKey({ name: '待删', scopes: ['pindou'] });
+    keys.deleteKey(rec.id);
+    expect(() => keys.verifyKey(rec.key)).toThrowError(/秘钥无效/);
+    expect(keys.listKeys().some((k) => k.id === rec.id)).toBe(false);
+    expect(() => keys.deleteKey(rec.id)).toThrowError(/不存在/);
+  });
+});

@@ -256,6 +256,35 @@ const P: Record<string, ReactNode> = {
       <path d="M16 4.5a3.5 3.5 0 010 7M21 20c0-2.8-1.9-5.2-4.5-5.8" />
     </>
   ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M10.8 12.2L19 4" />
+      <path d="M15.5 7.5l2.5 2.5" />
+      <path d="M18 5l2 2" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 3l7 3v5.5c0 4.4-2.9 8-7 9.5-4.1-1.5-7-5.1-7-9.5V6l7-3z" />
+      <path d="M9 12l2.2 2.2L15.5 10" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h4" />
+      <path d="M15 8l4 4-4 4" />
+      <path d="M19 12H9" />
+    </>
+  ),
+  refresh: (
+    <>
+      <path d="M20 11a8 8 0 00-14.5-4.5L4 8" />
+      <path d="M4 4v4h4" />
+      <path d="M4 13a8 8 0 0014.5 4.5L20 16" />
+      <path d="M20 20v-4h-4" />
+    </>
+  ),
 };
 
 export type IconName = keyof typeof P;

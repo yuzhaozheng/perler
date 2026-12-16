@@ -5,6 +5,7 @@ import { SAMPLES } from '../engine/samples';
 import { Icon, type IconName } from './Icon';
 import { HeroArt } from './HeroArt';
 import ImagePreprocess, { type ProcessedImage } from './ImagePreprocess';
+import AccountControls from '../auth/AccountControls';
 
 const FEATURES: { icon: IconName; title: string; text: string }[] = [
   { icon: 'palette', title: '真实色号色板', text: 'MARD 291、Artkal、Hama、Perler、Nabbi 等 7 套色卡，自动匹配最接近的色号。' },
@@ -22,7 +23,6 @@ export default function Home() {
   const hasSaved = useApp((s) => s.hasSaved);
   const doc = useApp((s) => s.doc);
   const enterWorkspace = useApp((s) => s.enterWorkspace);
-  const enterCrochet = useApp((s) => s.enterCrochet);
   const restore = useApp((s) => s.restore);
 
   const [dragging, setDragging] = useState(false);
@@ -119,6 +119,7 @@ export default function Home() {
           <span className="home-chip">
             <Icon name="droplet" size={14} /> 图片只在本地处理，不上传
           </span>
+          <AccountControls variant="pindou" />
         </div>
       </header>
 
@@ -211,17 +212,6 @@ export default function Home() {
               <p>{f.text}</p>
             </div>
           ))}
-        </section>
-
-        <section className="crochet-entry">
-          <div className="crochet-entry-copy">
-            <span className="crochet-entry-kicker">新场景 · 独立工作台</span>
-            <h2>毛线钩织工作台</h2>
-            <p>写一段文字图解，实时长出 3D 毛线模型；切到「跟练」模式，一针一针带着零基础的人钩完。纯本地运行。</p>
-          </div>
-          <button className="btn btn-primary btn-xl" onClick={enterCrochet}>
-            <Icon name="sparkle" size={18} /> 打开毛线钩织工作台
-          </button>
         </section>
       </main>
 
