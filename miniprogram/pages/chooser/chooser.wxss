@@ -1,0 +1,100 @@
+.chooser {
+  position: relative;
+}
+
+.chooser-head {
+  margin-top: 36rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.chooser-list {
+  margin-top: 40rpx;
+}
+
+.chooser-card {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 34rpx 30rpx;
+  margin-bottom: 26rpx;
+}
+
+.chooser-card:active {
+  transform: scale(0.99);
+}
+
+.chooser-icon {
+  width: 112rpx;
+  height: 112rpx;
+  border-radius: 28rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 26rpx;
+  flex-shrink: 0;
+}
+
+.chooser-icon-pindou {
+  background: #FCEBDD;
+}
+
+.chooser-icon-crochet {
+  background: #F6EFCF;
+}
+
+.pindou-dots {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  width: 76rpx;
+  height: 76rpx;
+}
+
+.pd {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 50%;
+  margin: 3rpx;
+  border: 4rpx solid rgba(255, 255, 255, 0.75);
+}
+
+.yarn-glyph {
+  font-size: 64rpx;
+  color: #C99A27;
+  line-height: 1;
+}
+
+.chooser-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.chooser-title {
+  font-size: 34rpx;
+  font-weight: 800;
+}
+
+.chooser-desc {
+  margin-top: 8rpx;
+  font-size: 25rpx;
+  color: #6B5A4D;
+  line-height: 1.6;
+}
+
+.chooser-tags {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 14rpx;
+}
+
+.chooser-tags .tag {
+  margin: 0 10rpx 8rpx 0;
+}
+
+.chooser-arrow {
+  font-size: 48rpx;
+  color: #C9B9A9;
+  margin-left: 12rpx;
+}

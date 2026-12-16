@@ -1,0 +1,239 @@
+<view class="page imp-page">
+  <view wx:if="{{error}}" class="hint err mb24">
+    <text>{{error}}</text>
+    <text class="link ml16" bindtap="onBack">返回</text>
+  </view>
+
+  <view class="card imp-preview-card">
+    <view class="imp-canvas-wrap">
+      <canvas
+        type="2d"
+        id="previewCanvas"
+        class="imp-preview"
+        bindtouchstart="onPreviewTouchStart"
+        catchtouchmove="onPreviewTouchMove"
+        bindtouchend="onPreviewTouchEnd"
+        bindtouchcancel="onPreviewTouchEnd"
+      ></canvas>
+      <view wx:if="{{loading}}" class="imp-canvas-mask">正在读取图片…</view>
+    </view>
+    <text class="tiny faint imp-crop-hint">框内拖动可移动选区，拖四角调整大小；在框外拖动可重新框选。</text>
+    <view class="row wrap mt8">
+      <button class="btn-mini mr8 mb8" bindtap="onRotate" data-dir="-1">↺ 左转 90°</button>
+      <button class="btn-mini mr8 mb8" bindtap="onRotate" data-dir="1">↻ 右转 90°</button>
+      <button class="btn-mini mr8 mb8 {{flipH ? 'active' : ''}}" bindtap="onFlip" data-axis="h">⇋ 水平镜像</button>
+      <button class="btn-mini mr8 mb8 {{flipV ? 'active' : ''}}" bindtap="onFlip" data-axis="v">⇅ 垂直镜像</button>
+    </view>
+    <view class="row wrap">
+      <view
+        wx:for="{{ratioOptions}}"
+        wx:key="key"
+        class="chip imp-ratio {{ratioKey === item.key ? 'active' : ''}}"
+        data-key="{{item.key}}"
+        bindtap="onPickRatio"
+      >{{item.label}}</view>
+      <view class="chip imp-ratio" bindtap="onResetCrop">整张图</view>
+    </view>
+    <view class="row-between imp-meta">
+      <text class="tiny muted">原图 {{imgW}} × {{imgH}}</text>
+      <text class="tiny strong accent">{{cropText}}</text>
+    </view>
+  </view>
+
+  <view class="card mt24">
+    <text class="card-title">尺寸</text>
+    <view class="row wrap mb8">
+      <view
+        wx:for="{{longPresets}}"
+        wx:key="*this"
+        class="chip {{longEdge === item ? 'active' : ''}}"
+        data-v="{{item}}"
+        bindtap="onPickLong"
+      >长边 {{item}} 格</view>
+    </view>
+    <view class="row">
+      <text class="field-label">自定义长边</text>
+      <input class="input grow" type="number" value="{{longEdge}}" bindinput="onLongInput" placeholder="4–150" />
+    </view>
+    <text class="tiny faint mt8">按裁剪后图片比例自动计算另一边，范围 4–150 格。</text>
+  </view>
+
+  <view class="card mt24">
+    <text class="card-title">色卡与取景</text>
+    <view class="row">
+      <text class="field-label">拼豆色卡</text>
+      <picker class="grow" mode="selector" range="{{palettes}}" range-key="label" value="{{paletteIndex}}" bindchange="onPaletteChange">
+        <view class="input imp-picker">
+          <text>{{paletteLabel}}</text>
+          <text class="faint">▾</text>
+        </view>
+      </picker>
+    </view>
+    <view class="divider"></view>
+    <text class="field-label">取景方式</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{fitOptions}}"
+        wx:key="v"
+        class="chip {{fit === item.v ? 'active' : ''}}"
+        data-key="fit"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+    <view class="divider"></view>
+    <text class="field-label">处理模式</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{modeOptions}}"
+        wx:key="v"
+        class="chip {{sampleMode === item.v ? 'active' : ''}}"
+        data-key="sampleMode"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+    <text class="tiny faint">清晰：缩小照片更忠实；卡通：取格内主导色，边缘不混脏色。</text>
+    <view wx:if="{{sampleMode === 'cartoon'}}">
+      <view class="row-between mt16">
+        <text class="field-label">主导色占比阈值</text>
+        <text class="field-value">{{cartoonDominance}}</text>
+      </view>
+      <slider min="0.3" max="0.9" step="0.05" value="{{cartoonDominance}}" data-key="cartoonDominance" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+      <text class="tiny faint">单格内占比最高的颜色达到这个比例就直接使用它；调高更保守，调低更容易出纯色。</text>
+    </view>
+  </view>
+
+  <view class="card mt24">
+    <text class="card-title">配色控制</text>
+    <text class="field-label">最多用色</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{maxColorOptions}}"
+        wx:key="v"
+        class="chip {{maxColors === item.v ? 'active' : ''}}"
+        data-key="maxColors"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+    <view class="divider"></view>
+    <view class="row-between">
+      <text class="field-label">颜色合并阈值</text>
+      <text class="field-value">ΔE {{mergeThreshold}}</text>
+    </view>
+    <slider min="0" max="30" step="1" value="{{mergeThreshold}}" data-key="mergeThreshold" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+    <text class="tiny faint">相近颜色按 ΔE2000 合并，0 表示不合并。</text>
+
+    <view class="divider"></view>
+    <view class="row-between">
+      <text class="field-label">自动去背景</text>
+      <switch checked="{{removeBackground}}" data-key="removeBackground" bindchange="onSwitch" color="#E0632F" />
+    </view>
+    <view wx:if="{{removeBackground}}">
+      <view class="row-between">
+        <text class="field-label">背景容差</text>
+        <text class="field-value">ΔE {{bgTolerance}}</text>
+      </view>
+      <slider min="2" max="30" step="1" value="{{bgTolerance}}" data-key="bgTolerance" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+      <text class="tiny faint">从四条边连通扩散，只去掉与边角背景色相近的区域；透明底 PNG 会自动留空。生成后还可在画布用「去背景」工具点掉多余的背景色。</text>
+    </view>
+    <view wx:if="{{bgColors.length}}" class="imp-bgchips">
+      <text class="tiny muted">额外去掉的背景色（点一下移除）：</text>
+      <view class="row wrap mt8">
+        <view
+          wx:for="{{bgColors}}"
+          wx:key="*this"
+          class="chip imp-bgchip"
+          data-hex="{{item}}"
+          bindtap="onRemoveBgColor"
+        >
+          <view class="swatch mr8" style="background:{{item}}"></view>
+          <text>{{item}} ✕</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="divider"></view>
+    <text class="field-label">抖动</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{ditherOptions}}"
+        wx:key="v"
+        class="chip {{dither === item.v ? 'active' : ''}}"
+        data-key="dither"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+    <view wx:if="{{dither !== 'none'}}">
+      <view class="row-between">
+        <text class="field-label">抖动强度</text>
+        <text class="field-value">{{ditherStrength}}</text>
+      </view>
+      <slider min="0.2" max="1" step="0.05" value="{{ditherStrength}}" data-key="ditherStrength" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+    </view>
+
+    <view class="divider"></view>
+    <text class="field-label">平滑降噪</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{smoothOptions}}"
+        wx:key="v"
+        class="chip {{smooth === item.v ? 'active' : ''}}"
+        data-key="smooth"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+
+    <view class="divider"></view>
+    <text class="field-label">清除小杂点</text>
+    <view class="row wrap mt16">
+      <view
+        wx:for="{{minClusterOptions}}"
+        wx:key="v"
+        class="chip {{minCluster === item.v ? 'active' : ''}}"
+        data-key="minCluster"
+        data-v="{{item.v}}"
+        bindtap="onChip"
+      >{{item.label}}</view>
+    </view>
+  </view>
+
+  <view class="card mt24">
+    <view class="row-between" bindtap="onToggleAdvanced">
+      <text class="card-title" style="margin-bottom:0">颜色微调</text>
+      <text class="faint">{{advancedOpen ? '收起 ▴' : '展开 ▾'}}</text>
+    </view>
+    <view wx:if="{{advancedOpen}}">
+      <view class="row-between mt16">
+        <text class="field-label">饱和度</text>
+        <text class="field-value">{{saturation}}</text>
+      </view>
+      <slider min="0" max="200" step="5" value="{{saturation}}" data-key="saturation" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+      <view class="row-between">
+        <text class="field-label">对比度</text>
+        <text class="field-value">{{contrast}}</text>
+      </view>
+      <slider min="0" max="200" step="5" value="{{contrast}}" data-key="contrast" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+      <view class="row-between">
+        <text class="field-label">亮度</text>
+        <text class="field-value">{{brightness}}</text>
+      </view>
+      <slider min="-100" max="100" step="5" value="{{brightness}}" data-key="brightness" bindchange="onSlider" active-color="#E0632F" block-size="20" />
+    </view>
+  </view>
+
+  <view class="imp-bottom-space"></view>
+
+  <view class="imp-bottom-bar">
+    <button class="btn btn-ghost" bindtap="onBack">返回</button>
+    <button class="btn btn-primary grow ml16" bindtap="onGenerate" disabled="{{generating || loading || !!error}}">
+      {{generating ? '正在生成…' : '生成图纸'}}
+    </button>
+  </view>
+
+  <!-- 用于读取像素的离屏画布 -->
+  <canvas type="2d" id="workCanvas" class="imp-work-canvas"></canvas>
+</view>

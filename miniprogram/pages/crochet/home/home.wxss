@@ -1,0 +1,157 @@
+.ch-hero {
+  margin-top: 32rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.ch-title {
+  display: block;
+  margin-top: 16rpx;
+  font-size: 58rpx;
+}
+
+.ch-title-2 {
+  margin-top: 0;
+}
+
+.ch-lead {
+  margin-top: 20rpx;
+  font-size: 27rpx;
+  color: #6B5A4D;
+  line-height: 1.75;
+}
+
+.ch-code {
+  font-family: Menlo, Consolas, monospace;
+  font-size: 24rpx;
+  background: #F6EBDD;
+  border-radius: 8rpx;
+  padding: 2rpx 8rpx;
+  color: #7A4A20;
+}
+
+.ch-actions {
+  margin-top: 32rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.ch-actions .btn {
+  margin-bottom: 20rpx;
+}
+
+.ch-actions-row {
+  display: flex;
+  flex-direction: row;
+  margin: 0 0 20rpx;
+}
+
+.ch-actions-row .btn {
+  margin-bottom: 0;
+}
+
+.ch-help-toggle {
+  padding: 6rpx 4rpx;
+}
+
+.ch-help-step {
+  display: flex;
+  flex-direction: column;
+  padding: 12rpx 0;
+  border-bottom: 2rpx solid rgba(36, 24, 18, 0.07);
+}
+
+.ch-help-step:last-of-type {
+  border-bottom: none;
+}
+
+.ch-section-head {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 18rpx;
+}
+
+.ch-samples {
+  display: flex;
+  flex-direction: column;
+}
+
+.ch-sample {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 24rpx;
+  margin-bottom: 18rpx;
+}
+
+.ch-sample-thumb {
+  width: 116rpx;
+  height: 116rpx;
+  border-radius: 26rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ch-thumb-coaster {
+  background: #FCEBDD;
+}
+
+.ch-thumb-ball {
+  background: #F6EFCF;
+}
+
+.ch-thumb-duck {
+  background: #E8F0FA;
+}
+
+.ch-thumb-naibao {
+  background: #F7E3EA;
+}
+
+.ch-thumb-glyph {
+  font-size: 56rpx;
+  line-height: 1;
+}
+
+.ch-sample-name {
+  font-size: 32rpx;
+  font-weight: 800;
+}
+
+.ch-sample-blurb {
+  display: block;
+  font-size: 24rpx;
+  color: #6B5A4D;
+  line-height: 1.55;
+  margin: 6rpx 0;
+}
+
+.ch-arrow {
+  font-size: 44rpx;
+  color: #C9B9A9;
+  margin-left: 10rpx;
+}
+
+.ch-features {
+  display: flex;
+  flex-direction: column;
+}
+
+.ch-feature {
+  margin-bottom: 16rpx;
+  padding: 24rpx 28rpx;
+}
+
+.ch-feature-title {
+  display: block;
+  font-size: 28rpx;
+  margin-bottom: 6rpx;
+}
+
+.ch-feature-text {
+  font-size: 24rpx;
+  color: #6B5A4D;
+  line-height: 1.6;
+}

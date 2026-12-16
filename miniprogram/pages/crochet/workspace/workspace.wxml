@@ -1,0 +1,434 @@
+<view class="cr">
+  <view class="cr-top">
+    <view class="cr-top-left" bindtap="onRenameTitle">
+      <text class="cr-title">{{docTitle}}</text>
+      <view class="row mt4">
+        <text class="cr-stat">{{statsText}}</text>
+        <text class="cr-stat ml8 cr-stat-{{statClass}}">{{statBadge}}</text>
+      </view>
+    </view>
+    <button class="btn-mini" bindtap="onOpenMore">更多 ⋯</button>
+  </view>
+
+  <view class="cr-tabs">
+    <view class="seg cr-seg">
+      <view class="seg-item {{tab === 'edit' ? 'active' : ''}}" data-tab="edit" bindtap="onTab">编辑</view>
+      <view class="seg-item {{tab === 'preview' ? 'active' : ''}}" data-tab="preview" bindtap="onTab">立体预览</view>
+      <view class="seg-item {{tab === 'practice' ? 'active' : ''}}" data-tab="practice" bindtap="onTab">逐针跟练</view>
+    </view>
+  </view>
+
+  <scroll-view wx:if="{{parts.length > 1}}" scroll-x class="cr-parts">
+    <view class="cr-parts-inner">
+      <view
+        wx:for="{{parts}}"
+        wx:key="id"
+        class="chip {{partIndex === index ? 'active' : ''}}"
+        data-idx="{{index}}"
+        bindtap="onPickPart"
+      >{{item.name}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- ============ 编辑 ============ -->
+  <scroll-view wx:if="{{tab === 'edit'}}" scroll-y class="cr-body">
+    <view class="card">
+      <view class="row-between mb16">
+        <text class="card-title cr-mb0">文字图解 · {{partName}}</text>
+      </view>
+      <view class="row wrap mb16">
+        <button class="btn-mini mr8 mb8" bindtap="onRenamePart">部件改名</button>
+        <button class="btn-mini mr8 mb8" bindtap="onAddPart">＋ 新增部件</button>
+        <button class="btn-mini mb8 {{parts.length <= 1 ? 'disabled' : ''}}" bindtap="onDeletePart">删除当前部件</button>
+      </view>
+      <textarea
+        class="textarea cr-textarea"
+        value="{{text}}"
+        bindinput="onTextInput"
+        maxlength="-1"
+        placeholder="{{textPlaceholder}}"
+        placeholder-class="cr-placeholder"
+      ></textarea>
+      <view class="row-between mt16">
+        <text class="small muted">从第 1 圈起往返片钩（每行翻面）</text>
+        <switch checked="{{flatMode}}" bindchange="onFlatSwitch" color="#E0632F" />
+      </view>
+      <view class="hint mt16 tiny">
+        支持 R1: 6X (6)、R3: (X, V)*6 (18)、X[粉] 切色、# 翻面 片钩等写法；括号里写总针数会自动核对。
+      </view>
+    </view>
+
+    <view class="card mt24">
+      <view class="row-between mb16">
+        <text class="card-title cr-mb0">解析检查</text>
+        <text class="tag {{diagClass}}">{{diagBadge}}</text>
+      </view>
+      <view wx:if="{{!diagnostics.length}}" class="cr-ok">✓ 图解无误，可以切到「立体预览」看线圈，或直接去「逐针跟练」</view>
+      <view wx:for="{{diagnostics}}" class="cr-diag cr-diag-{{item.severity}}">
+        <text class="cr-diag-line">第 {{item.line}} 行</text>
+        <text class="cr-diag-msg">{{item.message}}</text>
+      </view>
+    </view>
+
+    <view class="card mt24">
+      <text class="card-title">圈列表（{{rounds.length}} 圈，点一圈看逐针图）</text>
+      <view wx:if="{{!rounds.length}}" class="empty">还没有解析出圈，先在上面写图解吧</view>
+      <view
+        wx:for="{{rounds}}"
+        wx:key="n"
+        class="list-item cr-round-row"
+        data-n="{{item.n}}"
+        bindtap="onOpenRound"
+      >
+        <text class="cr-round-n">R{{item.n}}</text>
+        <view class="grow ml16">
+          <view class="row">
+            <text class="strong">{{item.total}} 针</text>
+            <text wx:if="{{item.flat}}" class="tag ml8">片钩</text>
+          </view>
+          <text class="cr-round-raw">{{item.raw}}</text>
+        </view>
+        <text class="faint">›</text>
+      </view>
+    </view>
+    <view class="cr-body-space"></view>
+  </scroll-view>
+
+  <!-- ============ 立体预览 ============ -->
+  <view wx:if="{{tab === 'preview'}}" class="cr-body cr-preview-body">
+    <view class="cr-canvas-wrap">
+      <canvas
+        type="2d"
+        id="crCanvas"
+        class="cr-canvas"
+        bindtouchstart="onCanvasStart"
+        catchtouchmove="onCanvasMove"
+        bindtouchend="onCanvasEnd"
+        bindtouchcancel="onCanvasEnd"
+      ></canvas>
+      <view class="cr-canvas-badge">
+        <text class="strong">{{docTitle}}</text>
+        <text class="tiny muted"> {{previewMeta}}</text>
+      </view>
+      <view class="cr-canvas-hint">拖动旋转 · 下方切换视角</view>
+    </view>
+    <scroll-view scroll-x class="cr-presets">
+      <view class="cr-presets-inner">
+        <view
+          wx:for="{{viewPresets}}"
+          wx:key="id"
+          class="chip {{viewPreset === item.id ? 'active' : ''}}"
+          data-id="{{item.id}}"
+          bindtap="onViewPreset"
+        >{{item.label}}</view>
+      </view>
+    </scroll-view>
+
+    <scroll-view scroll-y class="cr-preview-scroll">
+      <view class="card mt16">
+        <view class="row-between">
+          <button class="btn-mini {{hasPrevRound ? '' : 'disabled'}}" bindtap="onRoundPrev">◀ 上一圈</button>
+          <view class="col cr-round-title-wrap">
+            <text class="strong">第 {{roundN}} 圈</text>
+            <text class="tiny muted">{{roundTotal}} 针{{roundFlat ? ' · 片钩' : ''}}</text>
+          </view>
+          <button class="btn-mini {{hasNextRound ? '' : 'disabled'}}" bindtap="onRoundNext">下一圈 ▶</button>
+        </view>
+        <view class="cr-round-rawline">{{roundRaw}}</view>
+        <scroll-view scroll-x class="cr-round-chips mt16">
+          <view class="cr-round-chips-inner">
+            <view
+              wx:for="{{roundChips}}"
+              wx:key="n"
+              class="chip {{roundN === item.n ? 'active' : ''}}"
+              data-n="{{item.n}}"
+              bindtap="onPickRound"
+            >R{{item.n}} · {{item.total}}</view>
+          </view>
+        </scroll-view>
+        <text class="cr-section-label">逐针查看（点一针，看立体里的入针位置与做法）</text>
+        <view wx:if="{{!stitches.length}}" class="empty">这一圈还没有针目</view>
+        <view class="cr-stitch-grid">
+          <view
+            wx:for="{{stitches}}"
+            wx:key="i"
+            class="cr-stitch {{selected === item.i ? 'active' : ''}}"
+            style="{{item.style}}"
+            data-i="{{item.i}}"
+            bindtap="onPickStitch"
+          >
+            <text class="cr-stitch-idx">{{item.i1}}</text>
+            <text class="cr-stitch-sym">{{item.symbol}}</text>
+          </view>
+        </view>
+        <view wx:if="{{legend.length}}" class="cr-legend mt16">
+          <view
+            wx:for="{{legend}}"
+            wx:key="key"
+            class="cr-legend-item"
+            data-key="{{item.key}}"
+            bindtap="onOpenCard"
+          >
+            <view class="cr-legend-sym" style="{{item.style}}">{{item.symbol}}</view>
+            <text class="tiny">{{item.zh}} ×{{item.count}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{detail}}" class="card mt16">
+        <view class="row-between">
+          <text class="card-title cr-mb0">第 {{detail.idx}} 针 · {{detail.title}}</text>
+          <button class="btn-mini" bindtap="onOpenDetailCard">针法卡</button>
+        </view>
+        <view wx:if="{{detail.repeatText}}" class="row mt8"><text class="tag">{{detail.repeatText}}</text></view>
+        <view wx:if="{{detail.colorName}}" class="row mt8">
+          <view class="swatch mr8" style="background:{{detail.colorHex}}"></view>
+          <text class="small">{{detail.colorName}}</text>
+        </view>
+        <view wx:for="{{detail.lines}}" class="cr-detail-line">• {{item}}</view>
+        <text class="tiny faint mt8">入针来源：{{detail.sourceLabel}}</text>
+      </view>
+
+      <view class="row mt16 mb16">
+        <button class="btn btn-primary grow" bindtap="onPracticeThisRound">从这一圈开始跟练</button>
+      </view>
+      <view class="cr-body-space"></view>
+    </scroll-view>
+  </view>
+
+  <!-- ============ 逐针跟练 ============ -->
+  <view wx:if="{{tab === 'practice'}}" class="cr-body cr-practice-body">
+    <view wx:if="{{!practice.has}}" class="empty">
+      <view>这个部件的图解还是空的，没有可以跟练的步骤。</view>
+      <button class="btn btn-primary mt24" bindtap="onGoEdit">回到编辑</button>
+    </view>
+    <block wx:else>
+      <scroll-view scroll-y class="cr-practice-scroll">
+        <view class="row-between cr-practice-head">
+          <text class="small muted">{{practice.partName}} · 第 {{practice.round}} 圈 · 第 {{practice.index}}/{{practice.roundTotal}} 针</text>
+          <text class="tiny faint">全作品 {{practice.overallPct}}%</text>
+        </view>
+
+        <view class="card cr-step-card">
+          <view class="row">
+            <view class="cr-step-badge" style="{{practice.symbolStyle}}">{{practice.symbol}}</view>
+            <view class="grow ml16">
+              <text class="cr-step-title">第 {{practice.index}} 针 · {{practice.title}}</text>
+              <view class="row wrap mt8">
+                <text wx:if="{{practice.repeatText}}" class="tag mr8 mb8">{{practice.repeatText}}</text>
+                <view wx:if="{{practice.colorName}}" class="tag mr8 mb8">
+                  <view class="swatch mr8" style="background:{{practice.colorHex}}"></view>
+                  <text>{{practice.colorName}}</text>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view wx:for="{{practice.lines}}" class="cr-detail-line">• {{item}}</view>
+          <text class="link cr-card-link" data-key="{{practice.stepKey}}" bindtap="onOpenCard">打开「{{practice.zh}}」针法卡：分步动作 + 常见钩错 ›</text>
+        </view>
+
+        <view wx:if="{{practice.isRoundStart && practice.hints.length}}" class="hint mt16">
+          <text class="strong">本圈开工提示</text>
+          <view wx:for="{{practice.hints}}" class="tiny mt8">{{item}}</view>
+          <text class="link tiny cr-guide-link" bindtap="onOpenGuide">看起头教学图文 ›</text>
+        </view>
+
+        <view class="cr-practice-actions">
+          <button class="btn btn-ghost {{practice.canPrev ? '' : 'disabled'}}" bindtap="onPrevStep">上一针</button>
+          <button class="btn btn-primary grow ml16" bindtap="onNextStep">
+            {{practice.isLastStep ? '全部钩完啦 ✓' : '✓ 钩好了，下一针'}}
+          </button>
+        </view>
+        <view class="row-between cr-practice-links">
+          <text class="link" bindtap="onRestartRound">重来本圈</text>
+          <text class="link" bindtap="onOpenCheckpoint">数一数本圈针数</text>
+        </view>
+
+        <view class="cr-canvas-wrap mt16">
+          <canvas
+            type="2d"
+            id="prCanvas"
+            class="cr-canvas"
+            bindtouchstart="onCanvasStart"
+            catchtouchmove="onCanvasMove"
+            bindtouchend="onCanvasEnd"
+            bindtouchcancel="onCanvasEnd"
+          ></canvas>
+          <view class="cr-canvas-hint">绿点 = 入针孔（上一圈） · 橙点 = 当前针顶部 · 拖动可旋转</view>
+        </view>
+        <scroll-view scroll-x class="cr-presets mt16">
+          <view class="cr-presets-inner">
+            <view
+              wx:for="{{viewPresets}}"
+              wx:key="id"
+              class="chip {{viewPreset === item.id ? 'active' : ''}}"
+              data-id="{{item.id}}"
+              bindtap="onViewPreset"
+            >{{item.label}}</view>
+          </view>
+        </scroll-view>
+
+        <view class="card mt16">
+          <view class="row-between">
+            <button class="btn-mini {{practice.hasPrevRound ? '' : 'disabled'}}" bindtap="onPracticePrevRound">◀ 上一圈</button>
+            <text class="strong">第 {{practice.round}} 圈 · 共 {{practice.roundAmt}} 针</text>
+            <button class="btn-mini {{practice.hasNextRound ? '' : 'disabled'}}" bindtap="onPracticeNextRound">下一圈 ▶</button>
+          </view>
+          <view class="cr-progress-bar mt16">
+            <view class="cr-progress-fill" style="width:{{practice.roundPct}}%"></view>
+          </view>
+          <text class="tiny muted mt8">本圈已完成 {{practice.doneInRound}}/{{practice.roundStepCount}} 针</text>
+          <view class="cr-track mt16">
+            <view
+              wx:for="{{practice.track}}"
+              wx:key="stepIndex"
+              class="cr-track-cell {{item.state === 'now' ? 'now' : ''}}"
+              style="{{item.style}}"
+              data-step="{{item.stepIndex}}"
+              bindtap="onJumpStep"
+            >
+              <text class="cr-track-idx">{{item.i}}</text>
+              <text class="cr-track-sym">{{item.symbol}}</text>
+            </view>
+          </view>
+          <view wx:if="{{practice.legend.length}}" class="cr-legend mt16">
+            <view
+              wx:for="{{practice.legend}}"
+              wx:key="key"
+              class="cr-legend-item"
+              data-key="{{item.key}}"
+              bindtap="onOpenCard"
+            >
+              <view class="cr-legend-sym" style="{{item.style}}">{{item.symbol}}</view>
+              <text class="tiny">{{item.zh}}</text>
+            </view>
+          </view>
+          <view wx:if="{{practice.notes}}" class="hint mt16">
+            <text class="strong">收尾备注</text>
+            <view class="tiny mt8">{{practice.notes}}</view>
+          </view>
+          <text class="tiny faint cr-stats-line">约 {{practice.statsLine}}</text>
+        </view>
+        <view class="cr-body-space"></view>
+      </scroll-view>
+    </block>
+  </view>
+
+  <!-- ============ 检查点 ============ -->
+  <view wx:if="{{checkpoint}}" class="modal-mask" catchtap="onCloseCheckpoint">
+    <view class="modal" catchtap="noop">
+      <view class="modal-head">
+        <text class="modal-title">检查点 · 第 {{checkpoint.round}} 圈钩完了？</text>
+        <view class="close-x" bindtap="onCloseCheckpoint">✕</view>
+      </view>
+      <view class="modal-body">
+        <text class="cr-checkpoint-count">数一数：本圈应该正好是 <text class="accent strong">{{checkpoint.total}}</text> 针</text>
+        <text class="small muted cr-block-text">数本圈顶部的辫子（V 算 2 针；起立针不计入），从记号扣那一针开始绕一圈数。</text>
+        <text wx:if="{{checkpoint.nextText}}" class="small muted cr-block-text">{{checkpoint.nextText}}</text>
+        <view class="row mt24">
+          <button class="btn btn-primary btn-sm grow mr8" bindtap="onCloseCheckpoint">针数对上了，继续</button>
+          <button class="btn btn-ghost btn-sm grow ml8" bindtap="onToggleCheckpointErrors">
+            {{checkpoint.showErrors ? '收起排查' : '针数不对，怎么办？'}}
+          </button>
+        </view>
+        <view wx:if="{{checkpoint.showErrors}}" class="hint mt16">
+          <view wx:for="{{checkpoint.errors}}" class="tiny cr-mistake-line">• {{item}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- ============ 针法卡 ============ -->
+  <view wx:if="{{card}}" class="sheet-mask" catchtap="onCloseCard">
+    <view class="sheet cr-card-sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="row grow">
+          <view class="cr-step-badge" style="background:{{card.color}};color:{{card.ink}}">{{card.symbol}}</view>
+          <view class="col ml16 grow">
+            <text class="strong">{{card.zh}}</text>
+            <text class="tiny muted">{{card.en}} · US: {{card.us}} · 记法：{{card.symbolFull}}</text>
+          </view>
+        </view>
+        <view class="close-x ml16" catchtap="onCloseCard">✕</view>
+      </view>
+      <scroll-view scroll-y class="cr-card-scroll">
+        <view class="hint">口诀：{{card.mantra}}</view>
+        <block wx:if="{{card.loopStates.length}}">
+          <text class="cr-section-label">钩针上的线圈</text>
+          <view class="row wrap">
+            <view wx:for="{{card.loopStates}}" wx:key="id" class="cr-loop-state">
+              <view class="cr-loop-dots">
+                <view wx:for="{{item.dots}}" wx:for-item="d" class="cr-loop-dot" style="background:{{card.color}}"></view>
+              </view>
+              <text class="tiny muted">{{item.caption}}</text>
+            </view>
+          </view>
+        </block>
+        <text class="cr-section-label">一步一步</text>
+        <view wx:for="{{card.steps}}" class="cr-detail-line">{{index + 1}}. {{item}}</view>
+        <text class="cr-section-label">常见钩错</text>
+        <view wx:for="{{card.mistakes}}" class="cr-detail-line">• {{item}}</view>
+        <text class="cr-section-label">全部针法对照（点一下切换）</text>
+        <view class="row wrap">
+          <view
+            wx:for="{{card.allStitches}}"
+            wx:key="key"
+            class="cr-stitch-chip {{item.key === card.key ? 'active' : ''}}"
+            data-key="{{item.key}}"
+            bindtap="onSwitchCard"
+          >
+            <view class="cr-legend-sym" style="{{item.style}}">{{item.symbol}}</view>
+            <text class="tiny">{{item.zh}}</text>
+          </view>
+        </view>
+        <view class="safe-bottom"></view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- ============ 起头教学 ============ -->
+  <view wx:if="{{guideOpen}}" class="sheet-mask" catchtap="onCloseGuide">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="modal-title">起头教学：怎么把第一针钩起来</text>
+        <view class="close-x" catchtap="onCloseGuide">✕</view>
+      </view>
+      <scroll-view scroll-y class="cr-card-scroll">
+        <view wx:for="{{guides}}" wx:key="id" class="card cr-guide-card">
+          <text class="card-title">{{item.title}}</text>
+          <view wx:for="{{item.steps}}" wx:for-item="s" wx:key="*this" class="cr-detail-line">{{index + 1}}. {{s}}</view>
+          <view class="hint mt8 tiny">{{item.tip}}</view>
+        </view>
+        <view class="safe-bottom"></view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- ============ 更多 ============ -->
+  <view wx:if="{{moreOpen}}" class="sheet-mask" catchtap="onCloseMore">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="modal-title">更多操作</text>
+        <view class="close-x" catchtap="onCloseMore">✕</view>
+      </view>
+      <scroll-view scroll-y class="cr-card-scroll">
+        <view class="ms-section">
+          <button class="btn btn-soft btn-block" bindtap="onGoImageImport">上传图片转片钩图解</button>
+        </view>
+        <view class="ms-section">
+          <text class="ms-label">复制到剪贴板</text>
+          <button class="btn btn-ghost btn-block mb16" bindtap="onCopyPattern">复制图解文本</button>
+          <button class="btn btn-ghost btn-block mb16" bindtap="onCopyMaterial">复制材料清单</button>
+          <button class="btn btn-ghost btn-block" bindtap="onCopyProject">复制工程 JSON</button>
+        </view>
+        <view class="ms-section">
+          <button class="btn btn-ghost btn-block" bindtap="onBackHome">保存并回到钩织首页</button>
+        </view>
+        <view class="safe-bottom"></view>
+      </scroll-view>
+    </view>
+  </view>
+</view>

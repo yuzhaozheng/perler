@@ -1,0 +1,117 @@
+.pindou-hero {
+  margin-top: 36rpx;
+  display: flex;
+  flex-direction: column;
+  padding: 10rpx 4rpx;
+}
+
+.pindou-title {
+  display: block;
+  margin-top: 18rpx;
+  font-size: 60rpx;
+}
+
+.pindou-title-2 {
+  margin-top: 0;
+}
+
+.pindou-lead {
+  margin-top: 22rpx;
+  font-size: 27rpx;
+  color: #6B5A4D;
+  line-height: 1.7;
+}
+
+.pindou-actions {
+  margin-top: 36rpx;
+  display: flex;
+  flex-direction: column;
+}
+
+.pindou-actions-row {
+  display: flex;
+  flex-direction: row;
+  margin: 20rpx 0;
+}
+
+.pindou-actions .btn {
+  margin-bottom: 20rpx;
+}
+
+.pindou-actions-row .btn {
+  margin-bottom: 0;
+}
+
+.pindou-features {
+  margin-top: 20rpx;
+}
+
+.pindou-feature {
+  margin-bottom: 18rpx;
+  padding: 24rpx 28rpx;
+}
+
+.pindou-feature .card-title {
+  display: block;
+  font-size: 28rpx;
+  margin-bottom: 6rpx;
+}
+
+.pindou-feature-text {
+  font-size: 24rpx;
+  color: #6B5A4D;
+  line-height: 1.6;
+}
+
+.pindou-note {
+  margin-bottom: 20rpx;
+}
+
+.blank-picker {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 80rpx;
+}
+
+.pindou-samples-head {
+  display: flex;
+  flex-direction: column;
+  margin: 36rpx 4rpx 18rpx;
+}
+
+.pindou-samples-head .h2 {
+  font-size: 32rpx;
+}
+
+.pindou-samples {
+  display: flex;
+  flex-direction: column;
+}
+
+.pindou-sample {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 20rpx 24rpx;
+  margin-bottom: 16rpx;
+}
+
+.pindou-sample-glyph {
+  width: 88rpx;
+  height: 88rpx;
+  border-radius: 22rpx;
+  background: #FCEBDD;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46rpx;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.pindou-sample-name {
+  font-size: 30rpx;
+  font-weight: 800;
+}

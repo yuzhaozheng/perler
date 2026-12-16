@@ -1,0 +1,347 @@
+<view class="ws">
+  <view class="ws-top">
+    <view class="ws-title-wrap" bindtap="onRename">
+      <text class="ws-name">{{docName}}</text>
+      <text class="ws-meta">{{cols}} × {{rows}} 格 · {{totalBeads}} 颗 · {{kinds}} 色 · 点名称可改名</text>
+    </view>
+    <view class="ws-top-btns">
+      <view class="ws-iconbtn {{canUndo ? '' : 'disabled'}}" bindtap="onUndo">↶</view>
+      <view class="ws-iconbtn {{canRedo ? '' : 'disabled'}}" bindtap="onRedo">↷</view>
+      <button class="btn-mini ws-more" bindtap="onOpenMore">更多 ⋯</button>
+    </view>
+  </view>
+
+  <view class="ws-stage">
+    <canvas
+      type="2d"
+      id="gridCanvas"
+      class="ws-canvas"
+      bindtouchstart="onTouchStart"
+      catchtouchmove="onTouchMove"
+      bindtouchend="onTouchEnd"
+      bindtouchcancel="onTouchCancel"
+    ></canvas>
+    <view class="ws-zoom">
+      <view class="ws-zoom-btn" bindtap="onZoomIn">＋</view>
+      <view class="ws-zoom-btn" bindtap="onZoomOut">－</view>
+      <view class="ws-zoom-btn ws-zoom-fit" bindtap="onFit">适应</view>
+    </view>
+    <view class="ws-hint-line">{{hintText}}</view>
+  </view>
+
+  <view class="ws-bottom">
+    <!-- 选区 / 剪贴板操作栏 -->
+    <view wx:if="{{showSelBar}}" class="ws-selbar">
+      <block wx:if="{{placing}}">
+        <text class="ws-selinfo">点击画布放置 {{clipboardInfo}}</text>
+        <button class="btn-mini" bindtap="onCancelSel">取消粘贴</button>
+      </block>
+      <block wx:elif="{{hasSelection}}">
+        <text class="ws-selinfo">选区 {{selectionInfo}}</text>
+        <button class="btn-mini mr8" bindtap="onCopySel">复制</button>
+        <button class="btn-mini mr8" bindtap="onCutSel">剪切</button>
+        <button class="btn-mini mr8" bindtap="onDeleteSel">删除</button>
+        <button wx:if="{{hasClipboard}}" class="btn-mini primary mr8" bindtap="onTapPaste">粘贴</button>
+        <button class="btn-mini" bindtap="onCancelSel">取消</button>
+      </block>
+      <block wx:else>
+        <text class="ws-selinfo">剪贴板 {{clipboardInfo}}</text>
+        <button class="btn-mini primary mr8" bindtap="onTapPaste">放置</button>
+        <button class="btn-mini" bindtap="onCancelSel">取消</button>
+      </block>
+    </view>
+
+    <view class="ws-colorbar" bindtap="onOpenPalette">
+      <view class="swatch ws-cur-swatch" style="background:{{curHex}}"></view>
+      <view class="grow">
+        <text class="ws-cur-code">{{curCode}}</text>
+        <text class="ws-cur-name">{{curName}}</text>
+      </view>
+      <text class="ws-cur-change">调色盘 / 清单 ›</text>
+    </view>
+
+    <view class="ws-toolbar">
+      <view
+        wx:for="{{tools}}"
+        wx:key="id"
+        class="ws-tool {{tool === item.id ? 'active' : ''}}"
+        data-tool="{{item.id}}"
+        bindtap="onPickTool"
+      >
+        <text class="ws-tool-glyph">{{item.glyph}}</text>
+        <text class="ws-tool-label">{{item.label}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 调色盘 / 色号清单 -->
+  <view wx:if="{{paletteOpen}}" class="sheet-mask" catchtap="onClosePalette">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <view class="seg ps-seg">
+          <view class="seg-item {{paletteTab === 'colors' ? 'active' : ''}}" data-tab="colors" catchtap="onPaletteTab">调色盘</view>
+          <view class="seg-item {{paletteTab === 'list' ? 'active' : ''}}" data-tab="list" catchtap="onPaletteTab">色号清单 {{usedList.length}}</view>
+        </view>
+        <view class="close-x ml16" catchtap="onClosePalette">✕</view>
+      </view>
+
+      <block wx:if="{{paletteTab === 'colors'}}">
+        <view class="ps-search-row">
+          <input
+            class="input ps-search"
+            placeholder="搜索色号或颜色名，如 H7 / 白"
+            placeholder-class="ps-placeholder"
+            value="{{paletteSearch}}"
+            bindinput="onPaletteSearch"
+          />
+        </view>
+        <view class="ps-filter-row">
+          <view class="row">
+            <view class="chip ps-sort {{paletteSort === 'code' ? 'active' : ''}}" data-v="code" catchtap="onPaletteSort">色号</view>
+            <view class="chip ps-sort {{paletteSort === 'hue' ? 'active' : ''}}" data-v="hue" catchtap="onPaletteSort">色相</view>
+            <view class="chip ps-sort {{paletteSort === 'usage' ? 'active' : ''}}" data-v="usage" catchtap="onPaletteSort">用量</view>
+          </view>
+          <view class="chip ps-only {{onlyUsed ? 'active' : ''}}" catchtap="onToggleOnlyUsed">只看已用</view>
+        </view>
+
+        <view wx:if="{{replaceMode}}" class="ps-replace-banner">
+          <text class="small strong">批量替换：把 {{replaceFrom.code}}（{{replaceFrom.count}} 颗）全部替换为 → 点选目标颜色</text>
+          <text class="link tiny ps-replace-cancel" catchtap="onCancelReplace">取消替换</text>
+        </view>
+
+        <view class="ps-custom-row">
+          <view class="row wrap">
+            <view wx:for="{{customColors}}" wx:key="idx" class="ps-custom-chip">
+              <view class="swatch" style="background:{{item.hex}}"></view>
+              <text class="tiny strong ml8">{{item.code}}</text>
+              <text class="tiny muted ml8">{{item.name}}</text>
+              <text class="ps-custom-del" data-idx="{{item.idx}}" catchtap="onDeleteCustom">✕</text>
+            </view>
+            <view class="chip {{customOpen ? 'active' : ''}} ps-addcustom" catchtap="onOpenCustom">＋ 自定义色</view>
+          </view>
+          <view wx:if="{{customOpen}}" class="ps-custom-form">
+            <view class="row">
+              <view class="swatch ps-custom-preview" style="background:{{customValid ? customHex : '#CCCCCC'}}"></view>
+              <input class="input ps-custom-input ml16" placeholder="#RRGGBB" value="{{customHex}}" maxlength="7" bindinput="onCustomHexInput" />
+            </view>
+            <view class="row mt16">
+              <input class="input ps-custom-input grow" placeholder="颜色名称（如：奶茶棕）" value="{{customName}}" maxlength="12" bindinput="onCustomNameInput" />
+              <button class="btn btn-primary btn-sm ml16" catchtap="onAddCustom">添加</button>
+            </view>
+            <text class="tiny faint mt8">输入 # 开头的 6 位色值；自定义色会随作品存档和工程 JSON 一起保存，添加后自动设为当前色。</text>
+          </view>
+        </view>
+
+        <scroll-view scroll-y class="ps-scroll">
+          <view class="ps-grid">
+            <view
+              wx:for="{{colorsView}}"
+              wx:key="idx"
+              class="ps-item {{curIndex === item.idx ? 'active' : ''}} {{replaceFromIdx === item.idx ? 'is-from' : ''}}"
+              data-idx="{{item.idx}}"
+              catchtap="onPickColor"
+            >
+              <view class="ps-swatch" style="background:{{item.hex}}"></view>
+              <text class="ps-code">{{item.code}}</text>
+              <text wx:if="{{item.count}}" class="ps-count">{{item.count}}</text>
+            </view>
+          </view>
+          <view wx:if="{{!colorsView.length}}" class="empty">没有匹配的颜色</view>
+          <view class="safe-bottom"></view>
+        </scroll-view>
+      </block>
+
+      <block wx:else>
+        <view class="ps-used-head">
+          <text class="small muted">共 {{kinds}} 色 · {{totalBeads}} 颗；点一行选为当前色，点左侧圆圈核对（{{checkedCount}}/{{usedList.length}}）</text>
+        </view>
+        <scroll-view scroll-y class="ps-scroll">
+          <view
+            wx:for="{{usedList}}"
+            wx:key="idx"
+            class="list-item ps-used-item {{item.checked ? 'checked' : ''}}"
+            data-idx="{{item.idx}}"
+            catchtap="onPickColor"
+          >
+            <view class="ps-check {{item.checked ? 'on' : ''}}" data-idx="{{item.idx}}" catchtap="onToggleChecked">{{item.checked ? '✓' : ''}}</view>
+            <view class="swatch ml8" style="background:{{item.hex}}"></view>
+            <view class="grow ml16">
+              <text class="strong">{{item.code}}</text>
+              <text class="muted ml8">{{item.name}}</text>
+              <text wx:if="{{item.custom}}" class="tag ml8">自定义</text>
+            </view>
+            <text class="strong mr16">{{item.count}} 颗</text>
+            <button class="btn-mini" data-idx="{{item.idx}}" catchtap="onEraseColor">擦除</button>
+          </view>
+          <view wx:if="{{!usedList.length}}" class="empty">画布还是空的，先用铅笔或填充画点颜色吧</view>
+          <view class="safe-bottom"></view>
+        </scroll-view>
+      </block>
+    </view>
+  </view>
+
+  <!-- 更多操作 -->
+  <view wx:if="{{moreOpen}}" class="sheet-mask" catchtap="onCloseMore">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-handle"></view>
+      <view class="sheet-head">
+        <text class="modal-title">更多操作</text>
+        <view class="close-x" catchtap="onCloseMore">✕</view>
+      </view>
+      <scroll-view scroll-y class="ms-scroll">
+        <view class="ms-section">
+          <text class="ms-label">画布变换</text>
+          <view class="row wrap">
+            <button class="btn-mini mr8 mb8" bindtap="onRotate" data-dir="-1">↺ 逆时针 90°</button>
+            <button class="btn-mini mr8 mb8" bindtap="onRotate" data-dir="1">↻ 顺时针 90°</button>
+            <button class="btn-mini mr8 mb8" bindtap="onMirror" data-axis="h">⇋ 水平镜像</button>
+            <button class="btn-mini mr8 mb8" bindtap="onMirror" data-axis="v">⇅ 垂直镜像</button>
+            <button class="btn-mini mr8 mb8" bindtap="onTrim">✂ 裁剪到内容</button>
+            <button class="btn-mini mr8 mb8" bindtap="onClearCanvas">✕ 清空画布</button>
+          </view>
+        </view>
+
+        <view class="ms-section">
+          <text class="ms-label">画布显示</text>
+          <view class="row wrap mb8">
+            <view class="chip {{viewBeadStyle === 'bead' ? 'active' : ''}}" data-v="bead" bindtap="onViewChip">圆环豆子</view>
+            <view class="chip {{viewBeadStyle === 'pixel' ? 'active' : ''}}" data-v="pixel" bindtap="onViewChip">像素方块</view>
+          </view>
+          <view class="row-between ps-switch-row">
+            <text class="small">显示色号（放大到一定比例后）</text>
+            <switch checked="{{viewCode}}" data-key="showCode" bindchange="onViewSwitch" color="#E0632F" />
+          </view>
+          <view class="row-between ps-switch-row">
+            <text class="small">显示网格线</text>
+            <switch checked="{{viewGrid}}" data-key="showGrid" bindchange="onViewSwitch" color="#E0632F" />
+          </view>
+          <view class="row-between ps-switch-row">
+            <text class="small">显示行列坐标</text>
+            <switch checked="{{viewCoords}}" data-key="showCoords" bindchange="onViewSwitch" color="#E0632F" />
+          </view>
+          <view class="row wrap">
+            <text class="small muted ps-grid-every-label">加粗线间隔</text>
+            <view class="chip {{viewGridEvery === 5 ? 'active' : ''}}" data-v="5" bindtap="onViewChip">每 5 格</view>
+            <view class="chip {{viewGridEvery === 10 ? 'active' : ''}}" data-v="10" bindtap="onViewChip">每 10 格</view>
+          </view>
+        </view>
+
+        <view class="ms-section">
+          <text class="ms-label">调整尺寸（4–150 格，有原图会按新尺寸重新生成）</text>
+          <view class="row wrap mb8">
+            <button
+              wx:for="{{sizePresets}}"
+              wx:key="*this"
+              class="btn-mini mr8 mb8"
+              data-v="{{item}}"
+              bindtap="onSizePreset"
+            >{{item}} × {{item}}</button>
+          </view>
+          <view class="row">
+            <text class="small muted">宽</text>
+            <input class="input ms-input ml8" type="number" value="{{sizeW}}" data-key="sizeW" bindinput="onSizeInput" />
+            <text class="small muted ml16">高</text>
+            <input class="input ms-input ml8" type="number" value="{{sizeH}}" data-key="sizeH" bindinput="onSizeInput" />
+            <button class="btn btn-primary btn-sm ml16" bindtap="onApplyResize">应用</button>
+          </view>
+        </view>
+
+        <view class="ms-section">
+          <text class="ms-label">切换色卡（已有颜色按最近色重新匹配）</text>
+          <picker mode="selector" range="{{palettes}}" range-key="label" value="{{paletteIndex}}" bindchange="onPaletteChange">
+            <view class="input ms-picker">
+              <text>{{paletteLabel}}</text>
+              <text class="faint">▾</text>
+            </view>
+          </picker>
+        </view>
+
+        <view class="ms-section">
+          <text class="ms-label">图片与数据</text>
+          <button class="btn btn-soft btn-block mb16" bindtap="onReimport">重新选择图片 / 调整生成参数</button>
+          <view class="row mb16">
+            <button class="btn btn-ghost btn-sm grow mr8" bindtap="onCopyCsv">复制色号清单 CSV</button>
+            <button class="btn btn-ghost btn-sm grow ml8" bindtap="onCopyProject">复制工程 JSON</button>
+          </view>
+          <view class="row">
+            <button class="btn btn-ghost btn-sm grow mr8" bindtap="onShareCsv">发送 CSV 文件给好友</button>
+            <button class="btn btn-ghost btn-sm grow ml8" bindtap="onShareProject">发送 JSON 文件给好友</button>
+          </view>
+        </view>
+
+        <view class="ms-section">
+          <button class="btn btn-primary btn-lg btn-block" bindtap="onOpenExport">导出图纸（保存到相册）</button>
+        </view>
+
+        <view class="ms-section">
+          <button class="btn btn-ghost btn-block" bindtap="onBackHome">保存并回到拼豆首页</button>
+        </view>
+        <view class="safe-bottom"></view>
+      </scroll-view>
+    </view>
+  </view>
+
+  <!-- 导出预览 -->
+  <view wx:if="{{exportOpen}}" class="exp-mask" catchtap="onCloseExport">
+    <view class="exp-card" catchtap="noop">
+      <view class="row-between exp-head">
+        <text class="modal-title">导出图纸</text>
+        <view class="close-x" bindtap="onCloseExport">✕</view>
+      </view>
+      <scroll-view scroll-y class="exp-preview-wrap">
+        <view class="exp-preview-inner">
+          <canvas
+            type="2d"
+            id="exportCanvas"
+            class="exp-canvas"
+            style="width:{{exportCssW}}px;height:{{exportCssH}}px;"
+          ></canvas>
+          <view wx:if="{{exportLoading}}" class="exp-loading">正在排版图纸…</view>
+        </view>
+      </scroll-view>
+      <view class="exp-meta-row">
+        <input
+          class="input exp-input grow"
+          placeholder="图纸标题（默认作品名）"
+          placeholder-class="exp-placeholder"
+          value="{{exportTitle}}"
+          maxlength="30"
+          bindinput="onExportTitleInput"
+          bindblur="onExportMetaBlur"
+        />
+        <input
+          class="input exp-input grow ml16"
+          placeholder="署名，如 @昵称"
+          placeholder-class="exp-placeholder"
+          value="{{exportAuthor}}"
+          maxlength="24"
+          bindinput="onExportAuthorInput"
+          bindblur="onExportMetaBlur"
+        />
+      </view>
+      <view class="exp-options">
+        <view class="chip {{exportSheet.showNumbers ? 'active' : ''}}" data-key="showNumbers" bindtap="onExportToggle">色号</view>
+        <view class="chip {{exportSheet.showCoordinates ? 'active' : ''}}" data-key="showCoordinates" bindtap="onExportToggle">坐标</view>
+        <view class="chip {{exportSheet.includeLegend ? 'active' : ''}}" data-key="includeLegend" bindtap="onExportToggle">底部图例</view>
+        <view class="chip {{exportSheet.showGrid ? 'active' : ''}}" data-key="showGrid" bindtap="onExportToggle">网格线</view>
+      </view>
+      <view wx:if="{{exportSheet.showGrid}}" class="exp-options exp-options-sub">
+        <text class="tiny muted exp-sub-label">加粗线间隔</text>
+        <view class="chip {{exportSheet.gridEvery === 4 ? 'active' : ''}}" data-v="4" bindtap="onExportGridEvery">每 4 格</view>
+        <view class="chip {{exportSheet.gridEvery === 5 ? 'active' : ''}}" data-v="5" bindtap="onExportGridEvery">每 5 格</view>
+        <view class="chip {{exportSheet.gridEvery === 8 ? 'active' : ''}}" data-v="8" bindtap="onExportGridEvery">每 8 格</view>
+        <view class="chip {{exportSheet.gridEvery === 10 ? 'active' : ''}}" data-v="10" bindtap="onExportGridEvery">每 10 格</view>
+      </view>
+      <view class="exp-foot">
+        <button class="btn btn-ghost btn-sm" bindtap="onExportCopyCsv">复制清单</button>
+        <button class="btn btn-soft btn-sm ml8" bindtap="onShareExport" disabled="{{sharing || exportLoading}}">
+          {{sharing ? '准备中…' : '分享给好友'}}
+        </button>
+        <button class="btn btn-primary grow ml8" bindtap="onSaveExport" disabled="{{saving || exportLoading}}">
+          {{saving ? '正在保存…' : '保存到相册'}}
+        </button>
+      </view>
+    </view>
+  </view>
+</view>

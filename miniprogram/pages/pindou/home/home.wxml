@@ -1,0 +1,108 @@
+<view class="page">
+  <view class="topbar">
+    <view class="brand">
+      <view class="brand-dots">
+        <view class="dot" style="background:#E0632F"></view>
+        <view class="dot" style="background:#F3B23C"></view>
+        <view class="dot" style="background:#E86A8E"></view>
+        <view class="dot" style="background:#4FA96B"></view>
+      </view>
+      <text class="brand-name">玉琦</text>
+      <text class="brand-sub">拼豆图纸工作台</text>
+    </view>
+    <view class="top-actions">
+      <button wx:if="{{multiApp}}" class="btn-mini mr8" bindtap="onSwitch">切换工作台</button>
+      <button class="btn-mini" bindtap="onLogout">退出</button>
+    </view>
+  </view>
+
+  <view class="pindou-hero">
+    <text class="kicker">把喜欢的图片，变成一颗一颗拼得出来的图纸</text>
+    <text class="h1 pindou-title">一张图，</text>
+    <text class="h1 pindou-title pindou-title-2"><text class="accent">一格格</text>拼出来。</text>
+    <text class="pindou-lead">上传照片、头像或插画，玉琦会自动挑好 291 色 MARD 色号，生成能直接照着拼的图纸；不满意的地方，在画布上点两下就能改。</text>
+  </view>
+
+  <view class="pindou-actions">
+    <button class="btn btn-primary btn-lg btn-block" bindtap="onUpload">上传图片，生成图纸</button>
+    <view class="pindou-actions-row">
+      <button class="btn btn-ghost grow" bindtap="onOpenBlank">空白画布</button>
+      <button class="btn btn-ghost grow ml16" bindtap="onPasteProject">粘贴工程 JSON</button>
+    </view>
+    <button wx:if="{{hasSaved}}" class="btn btn-warm btn-block" bindtap="onContinue">
+      继续上次的「{{savedName || '未命名作品'}}」{{savedMeta ? ' · ' + savedMeta : ''}}
+    </button>
+    <view wx:if="{{syncing}}" class="tiny faint center">正在同步云端存档…</view>
+  </view>
+
+  <view class="pindou-samples-head">
+    <text class="h2">没有现成的图片？先拿示例试试手</text>
+    <text class="small muted mt8">内置四张示例图，点一下直接生成图纸并进入工作台。</text>
+  </view>
+  <view class="pindou-samples">
+    <view
+      wx:for="{{samples}}"
+      wx:key="id"
+      class="card pindou-sample"
+      data-id="{{item.id}}"
+      bindtap="onOpenSample"
+    >
+      <view class="pindou-sample-glyph">{{item.glyph}}</view>
+      <view class="col grow ml16">
+        <text class="pindou-sample-name">{{item.name}}</text>
+        <text class="tiny muted">{{item.blurb}}</text>
+      </view>
+      <text class="faint">›</text>
+    </view>
+  </view>
+
+  <view class="pindou-features">
+    <view wx:for="{{features}}" wx:key="title" class="card pindou-feature">
+      <text class="card-title">{{item.title}}</text>
+      <text class="pindou-feature-text">{{item.text}}</text>
+    </view>
+  </view>
+
+  <view class="pindou-note hint mt24">
+    <text>图片只在本机处理，不上传；作品自动保存在本机并同步到当前秘钥的云端存档。</text>
+  </view>
+
+  <!-- 空白画布弹窗 -->
+  <view wx:if="{{blankOpen}}" class="modal-mask" catchtap="onCloseBlank">
+    <view class="modal" catchtap="noop">
+      <view class="modal-head">
+        <text class="modal-title">新建空白画布</text>
+        <view class="close-x" bindtap="onCloseBlank">✕</view>
+      </view>
+      <view class="modal-body">
+        <text class="small muted">画布尺寸（格，4–150）</text>
+        <view class="row wrap mt16">
+          <view
+            wx:for="{{presets}}"
+            wx:key="*this"
+            class="chip {{blankPreset === item ? 'active' : ''}}"
+            data-v="{{item}}"
+            bindtap="onPickPreset"
+          >{{item}} × {{item}}</view>
+        </view>
+        <view class="row mt16">
+          <text class="field-label">自定义尺寸</text>
+          <input class="input grow" type="number" value="{{blankSize}}" bindinput="onBlankSizeInput" placeholder="例如 32" />
+        </view>
+        <view class="row mt16">
+          <text class="field-label">色卡</text>
+          <picker class="grow" mode="selector" range="{{palettes}}" range-key="label" value="{{blankPaletteIndex}}" bindchange="onPaletteChange">
+            <view class="input blank-picker">
+              <text>{{blankPaletteLabel}}</text>
+              <text class="faint">▾</text>
+            </view>
+          </picker>
+        </view>
+      </view>
+      <view class="modal-foot">
+        <button class="btn btn-ghost btn-sm" bindtap="onCloseBlank">取消</button>
+        <button class="btn btn-primary btn-sm" bindtap="onConfirmBlank">创建并进入</button>
+      </view>
+    </view>
+  </view>
+</view>

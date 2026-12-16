@@ -1,0 +1,89 @@
+<view class="page">
+  <view class="topbar">
+    <view class="brand">
+      <view class="brand-dots">
+        <view class="dot" style="background:#E0632F"></view>
+        <view class="dot" style="background:#F3B23C"></view>
+        <view class="dot" style="background:#E86A8E"></view>
+        <view class="dot" style="background:#4FA96B"></view>
+      </view>
+      <text class="brand-name">玉琦</text>
+      <text class="brand-sub">毛线钩织工作台</text>
+    </view>
+    <view class="top-actions">
+      <button wx:if="{{multiApp}}" class="btn-mini mr8" bindtap="onSwitch">切换工作台</button>
+      <button class="btn-mini" bindtap="onLogout">退出</button>
+    </view>
+  </view>
+
+  <view class="ch-hero">
+    <text class="kicker">零基础也能跟着钩出来</text>
+    <text class="h1 ch-title">写图解、看立体，</text>
+    <text class="h1 ch-title ch-title-2"><text class="accent">一针一针</text>跟着钩。</text>
+    <text class="ch-lead">写一段文字图解（比如 <text class="ch-code">R1: 6X (6)</text>），实时生成立体毛线模型；切到「跟练」模式，一次只看当前这一针——插哪里、怎么钩、钩完点一下，零基础也不容易错。</text>
+  </view>
+
+  <view class="ch-actions">
+    <button class="btn btn-primary btn-lg btn-block" bindtap="onCoaster">从最简单的杯垫开始（15 分钟）</button>
+    <view class="ch-actions-row">
+      <button class="btn btn-ghost grow" bindtap="onNewBlank">空白作品</button>
+      <button class="btn btn-ghost grow ml16" bindtap="onGoImage">图片转片钩图解</button>
+    </view>
+    <button wx:if="{{hasSaved}}" class="btn btn-warm btn-block" bindtap="onContinue">
+      继续上次的「{{savedTitle || '未命名作品'}}」
+    </button>
+    <view wx:if="{{syncing}}" class="tiny faint center">正在同步云端存档…</view>
+  </view>
+
+  <view class="ch-help-toggle mt24" bindtap="onToggleHelp">
+    <text class="link">第一次做钩织？{{helpOpen ? '收起' : '看看怎么开始 →'}}</text>
+  </view>
+  <view wx:if="{{helpOpen}}" class="card mt16">
+    <text class="card-title">三步开始</text>
+    <view class="ch-help-step"><text class="strong">1. 选一个示例作品</text><text class="small muted">从「奶油杯垫」开始，只有环起和短针，不含加针。</text></view>
+    <view class="ch-help-step"><text class="strong">2. 先看「立体预览」</text><text class="small muted">拖动旋转看形状，在逐针图里点一针会标出入针位置。</text></view>
+    <view class="ch-help-step"><text class="strong">3. 打开「逐针跟练」</text><text class="small muted">屏幕上一次只显示当前这一针，照着钩，钩好点「✓ 钩好了，下一针」。</text></view>
+    <view class="hint mt16 tiny">需要准备：4 股牛奶棉 1 团、对应钩针（约 2.5~3mm）、剪刀、记号扣（推荐）、填充棉（立体作品用）。</view>
+  </view>
+
+  <view class="ch-section-head mt32">
+    <text class="h2">示例作品：从简单到进阶</text>
+    <text class="small muted mt8">难度和所需时间都标好了，从最左边那件开始最稳。</text>
+  </view>
+  <view class="ch-samples">
+    <view
+      wx:for="{{samples}}"
+      wx:key="id"
+      class="card ch-sample"
+      data-id="{{item.id}}"
+      bindtap="onOpenSample"
+    >
+      <view class="ch-sample-thumb ch-thumb-{{item.id}}">
+        <text class="ch-thumb-glyph">{{item.glyph}}</text>
+      </view>
+      <view class="grow ml16">
+        <view class="row">
+          <text class="ch-sample-name">{{item.name}}</text>
+          <text class="tag ch-diff ch-diff-{{item.diffClass}} ml8">{{item.difficulty}}</text>
+        </view>
+        <text class="ch-sample-blurb">{{item.blurb}}</text>
+        <text class="tiny faint">约 {{item.minutes}} 分钟 · {{item.parts}} 个部件</text>
+      </view>
+      <text class="ch-arrow">›</text>
+    </view>
+  </view>
+
+  <view class="ch-section-head mt32">
+    <text class="h2">能做什么</text>
+  </view>
+  <view class="ch-features">
+    <view wx:for="{{features}}" wx:key="title" class="card ch-feature">
+      <text class="card-title ch-feature-title">{{item.title}}</text>
+      <text class="ch-feature-text">{{item.text}}</text>
+    </view>
+  </view>
+
+  <view class="hint mt24">
+    <text>所有数据只存在本机并同步到当前秘钥的云端存档，图片也只在本机处理。屏幕颜色与用量仅供参考，请以实物线材为准。</text>
+  </view>
+</view>

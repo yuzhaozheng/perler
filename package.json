@@ -11,7 +11,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "palettes": "node scripts/build-palettes.mjs"
+    "palettes": "node scripts/build-palettes.mjs",
+    "build:mp": "node scripts/build-miniprogram-engine.mjs",
+    "mp:verify": "node scripts/verify-miniprogram.mjs && node scripts/test-miniprogram-logic.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fredoka": "^5.3.1",

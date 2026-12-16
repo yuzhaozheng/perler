@@ -1,0 +1,22 @@
+{
+  "pages": [
+    "pages/gate/gate",
+    "pages/chooser/chooser",
+    "pages/pindou/home/home",
+    "pages/pindou/import/import",
+    "pages/pindou/workspace/workspace",
+    "pages/crochet/home/home",
+    "pages/crochet/workspace/workspace",
+    "pages/crochet/image/image"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#FAF6EF",
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "玉琦 · 手作工作台",
+    "backgroundColor": "#FAF6EF",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

@@ -1,0 +1,89 @@
+<view class="page ci-page">
+  <view wx:if="{{error}}" class="hint err mb24">{{error}}</view>
+
+  <view wx:if="{{!src}}" class="card ci-drop" bindtap="onPickImage">
+    <view class="ci-drop-icon">🖼</view>
+    <text class="strong">{{loading ? '正在读取图片…' : '点击选择图片'}}</text>
+    <text class="small muted ci-drop-line">推荐：像素画、卡通头像、简单图标、像素风表情包——色块越清楚，钩出来越像。</text>
+    <text class="tiny faint ci-drop-line">图片只在本机处理，不会上传到任何服务器。</text>
+  </view>
+
+  <block wx:else>
+    <view class="card ci-preview-card">
+      <view class="ci-preview-wrap">
+        <image class="ci-preview-image" src="{{src}}" mode="aspectFit" />
+        <view wx:if="{{loading}}" class="ci-preview-mask">正在读取图片…</view>
+      </view>
+      <view class="row-between mt16">
+        <text class="tiny muted">已读取 {{pixW}} × {{pixH}} 像素</text>
+        <button class="btn-mini" bindtap="onPickImage">重新选图</button>
+      </view>
+    </view>
+
+    <view class="card mt24">
+      <text class="card-title">作品与生成参数</text>
+      <view class="row mt8">
+        <text class="field-label">作品名称</text>
+        <input class="input grow" value="{{title}}" bindinput="onTitleInput" placeholder="图片片钩作品" maxlength="20" />
+      </view>
+
+      <view class="divider"></view>
+      <view class="row-between">
+        <text class="field-label">成片宽度（每行针数）</text>
+        <text class="field-value">{{width}} 针</text>
+      </view>
+      <slider min="8" max="60" step="1" value="{{width}}" bindchange="onWidthChange" active-color="#E0632F" block-size="20" />
+      <text class="tiny faint">高度按图片比例自动计算（2–120 行）。</text>
+
+      <view class="row-between mt16">
+        <text class="field-label">最多用几种毛线色</text>
+        <text class="field-value">{{maxColors}} 色</text>
+      </view>
+      <slider min="2" max="8" step="1" value="{{maxColors}}" bindchange="onMaxColorsChange" active-color="#E0632F" block-size="20" />
+
+      <view class="row-between mt16">
+        <view class="col grow">
+          <text class="field-label">白色当背景</text>
+          <text class="tiny faint">打开后接近纯白的像素会替换成米白底色</text>
+        </view>
+        <switch checked="{{whiteAsBackground}}" bindchange="onWhiteSwitch" color="#E0632F" />
+      </view>
+
+      <view class="row-between mt16">
+        <view class="col grow">
+          <text class="field-label">像素画 1:1 还原</text>
+          <text class="tiny faint">{{exactAvailable ? '图片很小，可以一个像素 = 一针' : '原图较大，已自动缩样（超过 64 像素不可 1:1）'}}</text>
+        </view>
+        <switch checked="{{pixelExact}}" bindchange="onPixelSwitch" color="#E0632F" disabled="{{!exactAvailable}}" />
+      </view>
+    </view>
+
+    <view wx:if="{{resultInfo}}" class="card mt24">
+      <text class="card-title">片钩效果预览</text>
+      <text class="small accent strong">{{resultInfo}}</text>
+      <view class="ci-grid-wrap mt16">
+        <canvas type="2d" id="gridCanvas" class="ci-grid-canvas" style="width:{{gridCssW}}px;height:{{gridCssH}}px;"></canvas>
+      </view>
+      <view class="ci-palette mt16">
+        <view wx:for="{{paletteItems}}" wx:key="name" class="ci-palette-item">
+          <view class="ci-palette-swatch" style="{{item.style}}"></view>
+          <view class="col grow">
+            <text class="small strong">{{item.name}}</text>
+            <text class="tiny faint">{{item.hex}} · {{item.cells}} 针</text>
+          </view>
+        </view>
+      </view>
+      <view class="hint mt16 tiny">{{notes}}</view>
+    </view>
+  </block>
+
+  <view class="ci-bottom-space"></view>
+  <view class="ci-bottom-bar">
+    <button class="btn btn-ghost" bindtap="onBack">返回</button>
+    <button class="btn btn-primary grow ml16" bindtap="onConfirm" disabled="{{!resultInfo || loading || busy}}">
+      {{busy ? '正在生成…' : '生成片钩图解并打开'}}
+    </button>
+  </view>
+
+  <canvas type="2d" id="workCanvas" class="ci-work-canvas"></canvas>
+</view>

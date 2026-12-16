@@ -1,0 +1,53 @@
+<view class="gate">
+  <view class="gate-deco gate-deco-a"></view>
+  <view class="gate-deco gate-deco-b"></view>
+
+  <view class="gate-brand">
+    <view class="brand-dots">
+      <view class="dot" style="background:#E0632F"></view>
+      <view class="dot" style="background:#F3B23C"></view>
+      <view class="dot" style="background:#E86A8E"></view>
+      <view class="dot" style="background:#4FA96B"></view>
+    </view>
+    <text class="brand-name">玉琦</text>
+    <text class="brand-sub">拼豆 · 毛线钩织</text>
+  </view>
+
+  <view class="gate-hero">
+    <text class="gate-kicker">手作人的随身工作台</text>
+    <text class="gate-title">一张图，一格格拼出来；</text>
+    <text class="gate-title">一段图解，一针针钩出来。</text>
+    <text class="gate-lead">拼豆图纸生成与编辑、毛线钩织图解与跟练，都在这里。输入管理员下发的秘钥即可进入。</text>
+  </view>
+
+  <view class="gate-card card">
+    <text class="gate-label">进入秘钥</text>
+    <input
+      class="input gate-input"
+      value="{{key}}"
+      placeholder="输入管理员给你的秘钥"
+      placeholder-class="gate-placeholder"
+      confirm-type="done"
+      bindinput="onInput"
+      bindconfirm="onSubmit"
+      password="{{false}}"
+      maxlength="64"
+    />
+    <view wx:if="{{error}}" class="hint err mt16">
+      <text>{{error}}</text>
+      <text wx:if="{{booting}}" class="link ml16" bindtap="onRetry">重试</text>
+    </view>
+    <button class="btn btn-primary btn-lg btn-block mt24" bindtap="onSubmit" disabled="{{checking}}">
+      {{checking ? (booting ? '正在验证秘钥…' : '正在验证…') : '进入工作台'}}
+    </button>
+    <view class="gate-tips">
+      <text class="tiny faint">· 秘钥由管理员在 Web 管理后台统一下发</text>
+      <text class="tiny faint">· 图片只在本机处理，不会上传</text>
+      <text class="tiny faint">· 作品存档按秘钥隔离，换设备登录也能恢复</text>
+    </view>
+  </view>
+
+  <view class="gate-foot">
+    <text class="tiny faint">玉琦 · 拼豆图纸工作台 / 毛线钩织工作台</text>
+  </view>
+</view>

@@ -1,0 +1,126 @@
+.ci-page {
+  padding-bottom: 0;
+}
+
+.ci-drop {
+  margin-top: 40rpx;
+  padding: 70rpx 36rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  border-style: dashed;
+  border-width: 3rpx;
+  border-color: rgba(36, 24, 18, 0.2);
+}
+
+.ci-drop-icon {
+  font-size: 84rpx;
+  line-height: 1;
+  margin-bottom: 20rpx;
+}
+
+.ci-drop-line {
+  display: block;
+  margin-top: 12rpx;
+  line-height: 1.6;
+}
+
+.ci-preview-wrap {
+  position: relative;
+  width: 100%;
+  height: 380rpx;
+  border-radius: 20rpx;
+  overflow: hidden;
+  background: #F3EEE3;
+}
+
+.ci-preview-image {
+  width: 100%;
+  height: 380rpx;
+  display: block;
+}
+
+.ci-preview-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(243, 238, 227, 0.86);
+  color: #7A6A5C;
+  font-size: 26rpx;
+}
+
+.ci-grid-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F3EEE3;
+  border-radius: 20rpx;
+  padding: 16rpx;
+}
+
+.ci-grid-canvas {
+  display: block;
+  border-radius: 8rpx;
+  box-shadow: 0 6rpx 18rpx rgba(60, 36, 16, 0.14);
+}
+
+.ci-palette {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.ci-palette-item {
+  width: 50%;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 8rpx 0;
+}
+
+.ci-palette-swatch {
+  width: 44rpx;
+  height: 44rpx;
+  border-radius: 50%;
+  border: 3rpx solid #FFFFFF;
+  box-shadow: 0 2rpx 6rpx rgba(36, 24, 18, 0.18);
+  margin-right: 14rpx;
+  flex-shrink: 0;
+}
+
+.ci-bottom-space {
+  height: 170rpx;
+}
+
+.ci-bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 20rpx 28rpx;
+  padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
+  background: rgba(250, 246, 239, 0.96);
+  border-top: 2rpx solid rgba(36, 24, 18, 0.08);
+  z-index: 50;
+}
+
+.ci-work-canvas {
+  position: fixed;
+  left: -5000px;
+  top: 0;
+  width: 2px;
+  height: 2px;
+}
+
+slider {
+  margin: 8rpx 0 12rpx;
+}
