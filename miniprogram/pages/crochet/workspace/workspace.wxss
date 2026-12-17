@@ -181,29 +181,34 @@ page {
   display: block;
 }
 
-.cr-canvas-badge {
-  position: absolute;
-  left: 20rpx;
-  top: 16rpx;
-  background: rgba(255, 253, 248, 0.88);
-  border-radius: 16rpx;
-  padding: 8rpx 16rpx;
+/* 画布上方标题行 / 下方提示与缩放条（普通文档流，不会被 canvas 盖住） */
+.cr-canvas-head {
   display: flex;
-  flex-direction: column;
-  max-width: 70%;
+  flex-direction: row;
+  align-items: baseline;
+  padding: 0 4rpx 10rpx;
+  flex-shrink: 0;
+}
+
+.cr-canvas-bar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10rpx 4rpx 0;
+  flex-shrink: 0;
 }
 
 .cr-canvas-hint {
-  position: absolute;
-  left: 50%;
-  bottom: 12rpx;
-  transform: translateX(-50%);
+  flex: 1;
+  min-width: 0;
   font-size: 20rpx;
   color: #6B5A4E;
-  background: rgba(255, 253, 248, 0.86);
-  padding: 4rpx 16rpx;
-  border-radius: 999rpx;
+  line-height: 1.5;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 12rpx;
 }
 
 .cr-presets {
@@ -645,28 +650,27 @@ page {
   box-shadow: 0 0 0 4rpx #2FA36B;
 }
 
-/* 画布缩放按钮 */
+/* 画布缩放按钮（画布下方缩放条内） */
 .cr-canvas-zoom {
-  position: absolute;
-  right: 16rpx;
-  bottom: 48rpx;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .cr-zoom-btn {
-  width: 64rpx;
-  height: 64rpx;
+  width: 60rpx;
+  height: 60rpx;
   border-radius: 50%;
   background: rgba(255, 253, 248, 0.94);
   border: 2rpx solid rgba(36, 24, 18, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 32rpx;
+  font-size: 30rpx;
   font-weight: 700;
   color: #241812;
-  margin-top: 10rpx;
+  margin-left: 12rpx;
   box-shadow: 0 6rpx 14rpx rgba(60, 36, 16, 0.12);
 }
 

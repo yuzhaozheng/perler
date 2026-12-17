@@ -169,6 +169,10 @@
 
   <!-- ============ 立体预览 ============ -->
   <view wx:if="{{tab === 'preview'}}" class="cr-body cr-preview-body">
+    <view class="cr-canvas-head">
+      <text class="strong">{{docTitle}}</text>
+      <text class="tiny muted ml8">{{previewMeta}}</text>
+    </view>
     <view class="cr-canvas-wrap">
       <canvas
         type="2d"
@@ -179,15 +183,14 @@
         bindtouchend="onCanvasEnd"
         bindtouchcancel="onCanvasEnd"
       ></canvas>
-      <view class="cr-canvas-badge">
-        <text class="strong">{{docTitle}}</text>
-        <text class="tiny muted"> {{previewMeta}}</text>
-      </view>
+    </view>
+    <!-- 缩放入口与提示放在画布下方：canvas 会盖住同级元素，不再叠在画布上 -->
+    <view class="cr-canvas-bar">
+      <text class="cr-canvas-hint">拖动旋转 · 双击 / 点线圈选针 · 下方切换视角</text>
       <view class="cr-canvas-zoom">
         <view class="cr-zoom-btn" bindtap="onZoomIn">＋</view>
         <view class="cr-zoom-btn" bindtap="onZoomOut">－</view>
       </view>
-      <view class="cr-canvas-hint">拖动旋转 · 双击 / 点线圈选针 · 下方切换视角</view>
     </view>
     <scroll-view scroll-x class="cr-presets">
       <view class="cr-presets-inner">
@@ -335,7 +338,9 @@
             bindtouchend="onCanvasEnd"
             bindtouchcancel="onCanvasEnd"
           ></canvas>
-          <view class="cr-canvas-hint">绿点 = 入针孔（上一圈） · 橙点 = 当前针顶部 · 拖动可旋转</view>
+        </view>
+        <view class="cr-canvas-bar">
+          <text class="cr-canvas-hint">绿点 = 入针孔（上一圈） · 橙点 = 当前针顶部 · 拖动可旋转</text>
         </view>
         <scroll-view scroll-x class="cr-presets mt16">
           <view class="cr-presets-inner">

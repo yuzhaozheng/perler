@@ -1,4 +1,4 @@
-const C = require('../../../lib/engine.js').crochet;
+/*  */const C = require('../../../lib/engine.js').crochet;
 const store = require('../../../utils/crochet-store');
 const canvasUtil = require('../../../utils/canvas');
 const session = require('../../../utils/session');

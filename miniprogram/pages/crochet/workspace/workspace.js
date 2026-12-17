@@ -248,6 +248,7 @@ Page({
         legend: [],
         selected: null,
         detail: null,
+        roundAttaches: [],
       });
       return;
     }

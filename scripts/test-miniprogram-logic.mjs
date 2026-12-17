@@ -569,6 +569,47 @@ function loadPage(relPath) {
   return page;
 }
 
+await test('拼豆工作台：页面视图坐标转换后画布调用均为有限值（画布不再空白）', () => {
+  pindouStore.newBlank(10, 10, 'mard');
+  pindouStore.beginStroke();
+  pindouStore.paintCell(0, 3);
+  pindouStore.endStroke();
+  const page = loadPage('./pages/pindou/workspace/workspace.js');
+  page.onLoad();
+  page.onReady();
+  assert.ok(page.canvasReady);
+  assert.ok(page.ctx.calls.length > 0, '画布应当已绘制');
+  assertFiniteCalls(page.ctx, '拼豆工作台画布');
+  // 不能只画出一块背景色：要有图案或网格描边
+  assert.ok(
+    page.ctx.calls.some((c) => c[0] === 'drawImage') || page.ctx.calls.some((c) => c[0] === 'strokeRect'),
+    '画布没有画出图案/网格',
+  );
+  // 直接传入 { cell, ox, oy } 的 transform 也兼容
+  const doc = pindouStore.getDoc();
+  const ctx2 = makeCtx();
+  pindouRender.drawEditor(ctx2, {
+    width: 375,
+    height: 500,
+    dpr: 2,
+    doc,
+    palette: pindouStore.getPalette(),
+    view: { showCode: true, showGrid: true, gridEvery: 5, showCoords: true },
+    transform: { cell: 20, ox: 30, oy: 40 },
+    patternCanvas: null,
+  });
+  assertFiniteCalls(ctx2, 'drawEditor ox/oy');
+  const overlay = makeCtx();
+  pindouRender.drawOverlay(overlay, {
+    dpr: 2,
+    doc,
+    transform: { cell: 20, ox: 30, oy: 40 },
+    selection: { x: 0, y: 0, w: 2, h: 2 },
+    preview: null,
+  });
+  assertFiniteCalls(overlay, 'drawOverlay ox/oy');
+});
+
 await test('页面冒烟：拼豆工作台（画布/绘制/填充/取色/撤销/调色盘/变换/导出）', async () => {
   pindouStore.newBlank(10, 10, 'mard');
   const page = loadPage('./pages/pindou/workspace/workspace.js');

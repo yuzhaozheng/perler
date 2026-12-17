@@ -155,6 +155,7 @@ function newBlank(cols, rows, paletteId) {
   state.colorIndex = h7 >= 0 ? h7 : 0;
   state.hasSaved = true;
   state.savedName = doc.name;
+  state.savedAt = Date.now();
   scheduleSave();
 }
 
@@ -179,6 +180,7 @@ function applyGenerated(p) {
   state.colorIndex = Math.min(first, palette.colors.length - 1);
   state.hasSaved = true;
   state.savedName = doc.name;
+  state.savedAt = Date.now();
   scheduleSave();
 }
 
@@ -198,6 +200,7 @@ function setDocFromProject(doc) {
   state.colorIndex = 0;
   state.hasSaved = true;
   state.savedName = state.doc.name;
+  state.savedAt = Date.now();
   scheduleSave();
 }
 
@@ -262,7 +265,13 @@ function addCustomColor(hex, name) {
   const existing = palette.colors.find((c) => c.custom && c.hex === norm && c.name === label);
   if (existing) return existing.index;
   const nextIndex = palette.colors.length;
-  const code = `C${doc.customColors.length + 1}`;
+  // 取已有自定义色编号的最大值 +1，删除后新增也不会出现重复色号
+  let maxNo = 0;
+  for (const c of doc.customColors || []) {
+    const m = /^C(\d+)$/.exec(c.code || '');
+    if (m && Number(m[1]) > maxNo) maxNo = Number(m[1]);
+  }
+  const code = `C${maxNo + 1}`;
   const entry = { index: nextIndex, code, name: label, hex: norm };
   state.doc = Object.assign({}, doc, { customColors: doc.customColors.concat([entry]) });
   state.colorIndex = nextIndex;

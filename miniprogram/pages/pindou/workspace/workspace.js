@@ -152,6 +152,12 @@ Page({
     if (this.canvasReady) this.draw();
   },
 
+  /** 渲染器使用 { cell, offsetX, offsetY }，页面视图状态用 { cell, ox, oy }，这里统一转换 */
+  viewTransform() {
+    const v = this.view || { cell: 16, ox: 0, oy: 0 };
+    return { cell: v.cell, offsetX: v.ox, offsetY: v.oy };
+  },
+
   draw() {
     if (!this.canvasReady) return;
     const doc = store.getDoc();
@@ -169,7 +175,7 @@ Page({
       doc,
       palette: this.palette,
       view: st.view,
-      transform: this.view,
+      transform: this.viewTransform(),
       patternCanvas: this.patternCanvas,
     });
     let preview = null;
@@ -183,7 +189,7 @@ Page({
     render.drawOverlay(this.ctx, {
       dpr: this.dpr,
       doc,
-      transform: this.view,
+      transform: this.viewTransform(),
       selection: st.selection,
       preview,
     });

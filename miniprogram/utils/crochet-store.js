@@ -62,6 +62,9 @@ function cloneDoc(doc) {
 
 function ensure() {
   if (!state.doc) state.doc = freshDoc();
+  if (!Array.isArray(state.doc.parts) || !state.doc.parts.length) {
+    state.doc = Object.assign({}, state.doc, { parts: [E.createBlankPart(0)] });
+  }
   return state.doc;
 }
 
@@ -74,6 +77,8 @@ function setDoc(doc) {
   state.seenStitches = [];
   state.hasSaved = true;
   state.savedTitle = state.doc.title;
+  // 记录本地修改时间：避免首页还在途的云端同步把刚打开的作品覆盖掉
+  state.savedAt = Date.now();
   scheduleSave();
 }
 
@@ -93,6 +98,7 @@ function newBlank() {
   state.seenStitches = [];
   state.hasSaved = true;
   state.savedTitle = state.doc.title;
+  state.savedAt = Date.now();
   scheduleSave();
 }
 
@@ -134,6 +140,7 @@ function parseArchive(data) {
     const res = E.deserializeCrochetDoc(data.doc);
     if (res.error || !res.doc) return null;
     const doc = res.doc;
+    if (!Array.isArray(doc.parts) || !doc.parts.length) return null;
     return {
       doc,
       partIndex: Math.max(0, Math.min(Number(data.partIndex) || 0, doc.parts.length - 1)),
@@ -372,6 +379,7 @@ function saveProjectJSON() {
 function loadProjectJson(json) {
   const res = E.deserializeCrochetDoc(json);
   if (res.error || !res.doc) return res.error || '无法读取工程文件';
+  if (!Array.isArray(res.doc.parts) || !res.doc.parts.length) return '工程文件里没有部件';
   setDoc(res.doc);
   state.pendingOpenEdit = true;
   return null;

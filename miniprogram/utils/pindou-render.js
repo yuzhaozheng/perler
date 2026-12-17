@@ -60,12 +60,19 @@ function buildPatternImage(doc, palette) {
   }
 }
 
-/** 编辑画布绘制。transform: { cell, offsetX, offsetY }（单位 CSS px） */
+/** 统一读取 transform 偏移：兼容 { offsetX, offsetY } 与页面视图 { ox, oy } */
+function readOffset(transform) {
+  const t = transform || {};
+  const ox = typeof t.offsetX === 'number' ? t.offsetX : typeof t.ox === 'number' ? t.ox : 0;
+  const oy = typeof t.offsetY === 'number' ? t.offsetY : typeof t.oy === 'number' ? t.oy : 0;
+  return { ox, oy };
+}
+
+/** 编辑画布绘制。transform: { cell, offsetX, offsetY }（也兼容 { cell, ox, oy }，单位 CSS px） */
 function drawEditor(ctx, p) {
   const { width, height, dpr, doc, palette, view, transform, patternCanvas } = p;
   const cell = transform.cell;
-  const ox = transform.offsetX;
-  const oy = transform.offsetY;
+  const { ox, oy } = readOffset(transform);
   const W = doc.cols * cell;
   const H = doc.rows * cell;
   const beadMode = view.beadStyle === 'bead' && cell >= 8;
@@ -204,8 +211,7 @@ function drawEditor(ctx, p) {
 function drawOverlay(ctx, p) {
   const { dpr, doc, transform, selection, preview } = p;
   const cell = transform.cell;
-  const ox = transform.offsetX;
-  const oy = transform.offsetY;
+  const { ox, oy } = readOffset(transform);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   if (preview && preview.indices && preview.indices.length) {

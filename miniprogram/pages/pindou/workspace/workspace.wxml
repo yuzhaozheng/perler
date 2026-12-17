@@ -21,12 +21,16 @@
       bindtouchend="onTouchEnd"
       bindtouchcancel="onTouchCancel"
     ></canvas>
+  </view>
+
+  <!-- 缩放入口与操作提示放在画布下方：canvas 会盖住同级元素，不再叠在画布上 -->
+  <view class="ws-zoombar">
+    <text class="ws-hint-line">{{hintText}}</text>
     <view class="ws-zoom">
       <view class="ws-zoom-btn" bindtap="onZoomIn">＋</view>
       <view class="ws-zoom-btn" bindtap="onZoomOut">－</view>
       <view class="ws-zoom-btn ws-zoom-fit" bindtap="onFit">适应</view>
     </view>
-    <view class="ws-hint-line">{{hintText}}</view>
   </view>
 
   <view class="ws-bottom">

@@ -62,47 +62,55 @@ page {
   display: block;
 }
 
-.ws-zoom {
-  position: absolute;
-  right: 20rpx;
-  bottom: 56rpx;
+/* 画布下方的缩放条与提示（普通文档流，不会被 canvas 盖住） */
+.ws-zoombar {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  padding: 8rpx 20rpx;
+  background: #EEE7DB;
+  border-top: 2rpx solid rgba(36, 24, 18, 0.06);
+}
+
+.ws-hint-line {
+  flex: 1;
+  min-width: 0;
+  font-size: 20rpx;
+  color: #7A6A5C;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-right: 12rpx;
+}
+
+.ws-zoom {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .ws-zoom-btn {
-  width: 68rpx;
-  height: 68rpx;
+  width: 60rpx;
+  height: 60rpx;
   border-radius: 50%;
   background: rgba(255, 253, 248, 0.94);
   border: 2rpx solid rgba(36, 24, 18, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 34rpx;
+  font-size: 32rpx;
   font-weight: 700;
   color: #241812;
-  margin-top: 12rpx;
+  margin-left: 12rpx;
   box-shadow: 0 6rpx 14rpx rgba(60, 36, 16, 0.12);
 }
 
 .ws-zoom-fit {
-  font-size: 22rpx;
-  font-weight: 700;
-}
-
-.ws-hint-line {
-  position: absolute;
-  left: 50%;
-  bottom: 14rpx;
-  transform: translateX(-50%);
   font-size: 20rpx;
-  color: #7A6A5C;
-  background: rgba(250, 246, 239, 0.85);
-  padding: 4rpx 18rpx;
-  border-radius: 999rpx;
-  white-space: nowrap;
+  font-weight: 700;
 }
 
 .ws-bottom {
